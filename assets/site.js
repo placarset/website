@@ -15,7 +15,7 @@ document.querySelectorAll("form.wl").forEach((f) => {
     const v = email.value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { say("Hm, die E-Mail-Adresse sieht nicht ganz richtig aus.", true); email.focus(); return; }
     if (!ok.checked) { say("Setz bitte noch den Haken, damit wir dir schreiben dürfen.", true); ok.focus(); return; }
-    if (!BREVO_ACTION) { say("Vorschau: Die Warteliste wird vor dem Livegang angeschlossen."); return; }
+    if (!BREVO_ACTION) { say("Die Warteliste öffnet in Kürze. Schau bald wieder vorbei!"); return; }
     btn.disabled = true; say("Einen Moment …");
     try {
       const r = await fetch(BREVO_ACTION, { method: "POST", body: new FormData(f), mode: "cors" });
