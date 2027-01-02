@@ -1,6 +1,6 @@
 // Placarset Warteliste. Keine Cookies, kein Tracking.
-// Nach dem Brevo-Setup hier die Formular-URL aus dem Brevo-Einbettungscode eintragen.
-const BREVO_ACTION = "";
+// Formular-URL aus Brevo (Formular „Warteliste placarset.com“, Double-Opt-in). isAjax=1: Brevo antwortet mit JSON.
+const BREVO_ACTION = "https://77c96365.sibforms.com/serve/MUIFALl2K56a2HTQoRyiH4GrY1u8SnK76N87lBvOza73YhtcHSFo17f8DZrIMenr_D4E1SlheY17pwrujcWXVQic1aIXYxgNuimFRWnQxvTjtOL5zu4QqBwXE2aeAvh4fy4Q8ManqKkVhBGK4lMxTMV6Ez10M6JNEKLTvaYCQnH5lwMJv-61mfGMY2yfoZOhes3amjngOVn8uGIotQ==?isAjax=1";
 
 document.querySelectorAll("form.wl").forEach((f) => {
   const msg = f.querySelector(".msg");
