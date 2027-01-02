@@ -1,5 +1,5 @@
 // Placarset Warteliste. Keine Cookies, kein Tracking.
-// Formular-URL aus Brevo (Formular „Warteliste placarset.com“, Double-Opt-in). isAjax=1: Brevo antwortet mit JSON.
+// Nach dem Brevo-Setup hier die Formular-URL aus dem Brevo-Einbettungscode eintragen.
 const BREVO_ACTION = "https://77c96365.sibforms.com/serve/MUIFALl2K56a2HTQoRyiH4GrY1u8SnK76N87lBvOza73YhtcHSFo17f8DZrIMenr_D4E1SlheY17pwrujcWXVQic1aIXYxgNuimFRWnQxvTjtOL5zu4QqBwXE2aeAvh4fy4Q8ManqKkVhBGK4lMxTMV6Ez10M6JNEKLTvaYCQnH5lwMJv-61mfGMY2yfoZOhes3amjngOVn8uGIotQ==?isAjax=1";
 
 document.querySelectorAll("form.wl").forEach((f) => {
@@ -30,180 +30,177 @@ document.querySelectorAll("form.wl").forEach((f) => {
   });
 });
 
-/* ---------- Kleiderstange ----------
-   Jedes [data-hang] haengt als Pendel an der Stange. Ansagen (.cloth) biegen sich
-   zusaetzlich wie Stoff: Der Saum kommt spaeter an als der Buegel. */
+/* ---------- Startseite ----------
+   Eine Stange laeuft durch die ganze Seite. Oben faehrt man beim Scrollen an ihr entlang,
+   darunter haengen Check, Outfit-Mixer und Warteliste. Den Stoff zeichnet stoff.js. */
 (() => {
-  const root = document.documentElement;
   if (!document.body.classList.contains("start")) return;
+  const root = document.documentElement, { Buehne, clamp } = Stoff;
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   root.classList.add("js");
-  const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!ruhig) { root.classList.add("bewegt"); document.querySelector(".pin").removeAttribute("tabindex"); }
-  const clamp = (v, a) => Math.max(-a, Math.min(a, v));
-  const $ = (s, r = document) => r.querySelector(s);
+  let ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const kopf = $(".top"), schrank = $(".schrank"), pin = $(".pin"), bahn = $(".bahn"), szenen = $$(".szene"), HOCH = () => kopf.offsetHeight;
+  const hex = (c) => Stoff.farbe(c), DUNKEL = "#5E1A2C";
 
-  const parse = (d) => d.split("M").slice(1).map((s) => {
-    const p = s.replace("Z", "").trim().split(" ").map((q) => q.split(",").map(Number)), out = [];
-    p.forEach((a, i) => {
-      const b = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 55) || 1;
-      for (let k = 0; k < n; k++) out.push(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
-    });
-    return out;
-  });
+  /* ---- Buehnen aufbauen. Klappt WebGL nicht, bleibt die ruhige Fassung stehen. ---- */
+  const B = {};
+  const still = () => { ruhig = true; root.classList.remove("bewegt"); bahn.style.transform = ""; $$(".szene h2").forEach((h) => { h.style.transform = ""; }); kopf.style.background = ""; $$("canvas.stoff").forEach((c) => c.remove()); $$(".live").forEach((e) => e.classList.remove("live")); mess(); };
+  const buehnen = () => ruhig ? [] : Object.values(B);
 
-  class Hang {
-    constructor(el, i) {
-      Object.assign(this, { el, seite: i % 2 ? 1 : -1, x: 0, tx: 0, vx: 0, w: 0, om: 0, b: 0, bv: 0, l: 0, lv: 0, ph: i * 1.7, an: false });
-      this.lies();
-      el.addEventListener("pointermove", (e) => {
-        if (ruhig) return;
-        this.om = clamp(this.om - clamp(e.movementX || 0, 40) * 0.012, 2.6);
-      });
-    }
-    lies() {
-      this.sw = $(".sw", this.el); this.c = $(".cloth", this.el); this.pts = null;
-      if (this.c) { this.pts = parse(this.c.getAttribute("d")); this.H = Math.max(...this.pts.flat().filter((_, i) => i % 2)); }
-    }
-    schritt(dt, t, vx, vy) {
-      const ax = 70 * (this.tx - this.x) - 13 * this.vx;
-      this.vx += ax * dt; this.x += this.vx * dt;
-      const ziel = clamp((this.vx + vx) * 0.00024 + vy * 0.00005 * this.seite, 0.34);
-      this.om += (-26 * (this.w - ziel) - 1.9 * this.om) * dt;
-      this.w += this.om * dt;
-      this.bv += (-85 * (this.b - clamp(this.om, 3)) - 5 * this.bv) * dt;
-      this.b += this.bv * dt;
-      this.lv += (-120 * (this.l - clamp(vy * 0.02, 42)) - 9 * this.lv) * dt;
-      this.l += this.lv * dt;
-    }
-    mal(t) {
-      this.el.style.transform = Math.abs(this.x) > 0.2 ? `translate3d(${this.x.toFixed(1)}px,0,0)` : "";
-      this.sw.setAttribute("transform", `rotate(${(this.w * 57.3).toFixed(2)})`);
-      if (!this.pts) return;
-      const A = 5 + Math.min(Math.abs(this.b) * 16, 34), B = this.b * 92, L = this.l, H = this.H, T = t + this.ph;
-      let d = "";
-      for (const c of this.pts) {
-        for (let i = 0; i < c.length; i += 2) {
-          const x = c[i], y = c[i + 1], s = Math.max(0, (y - 90) / (H - 90)), q = s * s;
-          d += (i ? " " : "M") + (x + B * q + A * s * Math.sin(y * 0.0075 - T * 2.1)).toFixed(1) + "," + (y + L * q + A * 0.9 * s * Math.sin(x * 0.011 + T * 1.6)).toFixed(1);
-        }
-        d += "Z";
-      }
-      this.c.setAttribute("d", d);
-    }
-  }
-
-  const alle = [...document.querySelectorAll("[data-hang]")].map((el, i) => new Hang(el, i));
-  const von = new Map(alle.map((h) => [h.el, h]));
-
-  /* Kopfzeile nimmt die Farbe des Abschnitts an, der darunter liegt */
-  const kopf = $(".top"), teile = [...document.querySelectorAll("[data-bg]")];
-  let farbe = "";
-  const kopfFarbe = () => {
-    const s = teile.findLast((e) => { const r = e.getBoundingClientRect(); return r.top <= 73 && r.bottom > 40 && r.left <= innerWidth / 2; }) || teile[0];
-    if (s.dataset.bg === farbe) return;
-    farbe = s.dataset.bg; kopf.style.backgroundColor = farbe; kopf.classList.toggle("dunkel", farbe === "#5E1A2C");
+  /* ---- Masse: einmal lesen, beim Scrollen nur noch rechnen ---- */
+  let X = [], H2 = [], oben = 0, weg = 0, flaechen = [];
+  const mess = () => {
+    const y = scrollY;
+    flaechen = $$("[data-bg]").filter((e) => ruhig || !schrank.contains(e)).map((e) => ({ y: e.getBoundingClientRect().top + y, c: e.dataset.bg }));
+    flaechen.push({ y: $(".foot").getBoundingClientRect().top + y, c: DUNKEL });
+    if (ruhig) return;
+    oben = schrank.offsetTop; weg = schrank.offsetHeight - pin.offsetHeight;
+    flaechen.unshift({ y: 0, c: "" }, { y: oben + weg + 1, c: szenen.at(-1).dataset.bg }); X = szenen.map((s) => s.offsetLeft); H2 = szenen.map((s) => $("h2", s));
+    B.schrank.opt.bahnen.stange = HOCH(); B.schrank.opt.bahnen.x = X;
+    buehnen().forEach((b) => b.mess());
   };
-  addEventListener("scroll", kopfFarbe, { passive: true }); kopfFarbe();
-
   if (!ruhig) {
-    /* Beim ersten Auftauchen werden die grossen Ansagen an der Stange hereingeschoben */
-    const rein = [".hmantel", ".mkleid", ".mset", ".jtrag"].map((s) => von.get($(s)));
-    rein.forEach((h) => { h.x = h.tx = innerWidth; });
-    /* beobachtet wird der Behaelter, weil das Teil selbst gerade ausserhalb haengen kann */
-    const huelle = new Map();
-    alle.forEach((h) => { const p = h.el.closest(".bahn") ? h.el : h.el.parentElement; huelle.set(p, [...(huelle.get(p) || []), h]); });
-    const sicht = new IntersectionObserver((es) => es.forEach((e) => {
-      (huelle.get(e.target) || []).forEach((h) => { h.an = e.isIntersecting; });
-    }), { rootMargin: "80px 100% 80px 100%" });
-    huelle.forEach((_, p) => sicht.observe(p));
-    const start = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      rein.forEach((h) => { if (e.target.contains(h.el)) h.tx = 0; });
-      start.unobserve(e.target);
-    }), { threshold: 0.25 });
-    [".hero", ".mix", ".join"].forEach((s) => start.observe($(s)));
+    try {
+      root.classList.add("bewegt");
+      const fl = (k) => new Float32Array(szenen.flatMap((s) => k(s.dataset.bg)));
+      B.schrank = new Buehne(pin, { huelle: schrank, rahmen: bahn, aus: still, bahnen: { stange: 72, x: [0, 1e5, 1e5, 1e5, 1e5], farben: fl(hex), stangen: fl((c) => hex(c === DUNKEL ? "#F4B6C6" : DUNKEL)) } });
+      B.probe = new Buehne($(".buehne"), { aus: still });
+      B.mix = new Buehne($(".mix"), { aus: still });
+      B.join = new Buehne($(".join"), { aus: still });
+    } catch { still(); }
+  }
+  mess();
 
-    /* Schrank: senkrecht scrollen, waagerecht an der Stange entlang */
-    const sch = $(".schrank"), bahn = $(".bahn");
-    let weg = 0, bx = 0, zeit = 0, rest = 0, sy = scrollY, vy = 0;
-    const mass = () => { weg = bahn.scrollWidth - document.documentElement.clientWidth; };
-    addEventListener("resize", mass); mass(); document.fonts?.ready.then(mass);
-    const ziel = () => { const r = sch.getBoundingClientRect(); return -weg * Math.max(0, Math.min(1, -r.top / (r.height - innerHeight))); };
-    bx = ziel();
+  /* Kopfzeile: uebernimmt die Farbe darunter genau an der Kante, nicht erst danach */
+  const marke = $(".brand", kopf), pille = $(".pill", kopf); let stand = "";
+  const kopfzeile = (y, cam) => {
+    const h = HOCH0; let i = 0; while (i + 1 < flaechen.length && flaechen[i + 1].y <= y) i++;
+    const a = flaechen[i], b = flaechen[i + 1], k = b && a.c ? b.y - y : 1e9;
+    const imSchrank = a.c === ""; let m = a.c === DUNKEL, p = m;
+    if (imSchrank) { const unter = (x) => { let n = 0; while (n + 1 < X.length && X[n + 1] + cam < x) n++; return szenen[n].dataset.bg === DUNKEL; }; m = unter(MX); p = unter(PX); }
+    if (k < h / 2) m = p = b.c === DUNKEL;
+    const neu = k < h ? `linear-gradient(${a.c || "transparent"} ${k.toFixed(1)}px,${b.c} ${k.toFixed(1)}px)` : a.c || "transparent", s = neu + m + p;
+    if (s === stand) return; stand = s;
+    kopf.style.background = neu; marke.classList.toggle("dunkel", m); pille.classList.toggle("dunkel", p);
+  };
+  let HOCH0 = 72, MX = 0, PX = 0;
+  const kopfMass = () => { HOCH0 = HOCH(); const a = marke.getBoundingClientRect(), b = pille.getBoundingClientRect(); MX = a.left + a.width / 2; PX = b.left + b.width / 2; };
+  kopfMass();
+
+  /* Fahrt an der Stange: jede Szene bekommt einen Moment zum Stehenbleiben */
+  const sanft = (f) => f * 0.3 + 0.7 * f * f * f * (f * (f * 6 - 15) + 10);
+  const fahrt = (y) => {
+    const n = X.length - 1, p = clamp((y - oben) / weg, 0, 1) * n, i = Math.min(n - 1, Math.floor(p));
+    return -(X[i] + (X[i + 1] - X[i]) * sanft(p - i));
+  };
+
+  if (ruhig) { addEventListener("scroll", () => kopfzeile(scrollY, 0), { passive: true }); }
+  else {
+    let cam = fahrt(scrollY), zeit = 0, zaeh = 0, sy = scrollY, vy = 0, vq = 0, lang = 0, bilder = 0, breit = innerWidth;
+    if (location.hash) $(location.hash)?.scrollIntoView();
+    const neu = () => { if (innerWidth === breit && matchMedia("(pointer: coarse)").matches) return; breit = innerWidth; mess(); kopfMass(); cam = fahrt(scrollY); };
+    addEventListener("resize", neu);
+    document.fonts.ready.then(() => { mess(); kopfMass(); });
+    $$("details").forEach((d) => d.addEventListener("toggle", () => setTimeout(mess, 400)));
+    szenen[0].addEventListener("focusin", (e) => { if (cam < -40 && e.target.matches(":focus-visible")) scrollTo({ top: 0 }); });
+
+    /* Teile, die erst hereingeschoben werden, wenn man bei ihnen ankommt */
+    [[B.probe, ".pruefling", ".buehne"], [B.mix, ".mkleid", ".mix"], [B.mix, ".mset", ".mix"], [B.join, ".jtrag", ".join"]].forEach(([b, s, w], i) => {
+      const h = b.teile.find((q) => q.el.matches(s)); h.x = h.tx = (i % 2 ? -1 : 1) * innerWidth; h.el.classList.add("live");
+      const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { h.tx = 0; o.disconnect(); } }, { threshold: 0.2 }); o.observe($(w));
+    });
+
+    /* Erst der Mantel, dann der Rest der Stange, danach die unteren Buehnen */
+    (async () => {
+      const [m, ...r] = B.schrank.teile; await m.bereit(); m.om = -1.5; m.go = 2.2; m.wach = 1; m.stoss(220, 500, 0, -700, 0.5);
+      for (const h of r) await h.bereit();
+      for (const b of [B.probe, B.mix, B.join]) await b.lade();
+      buehnen().forEach((b) => { b.geladen = true; }); root.classList.add("geladen");
+    })().catch(still);
+
     const bild = (ms) => {
-      const t = ms / 1000, dt = Math.min(t - zeit || 0.016, 0.05); zeit = t;
-      const alt = bx, z = ziel(); bx += (z - bx) * (1 - Math.exp(-11 * dt));
-      if (Math.abs(z - bx) < 0.1) bx = z;
-      if (bx !== alt) { bahn.style.transform = `translate3d(${bx.toFixed(1)}px,0,0)`; kopfFarbe(); }
-      const vbx = (bx - alt) / dt, y = scrollY;
-      vy += ((y - sy) / dt - vy) * 0.25; sy = y;
-      rest += dt; const n = Math.floor(rest * 120); rest -= n / 120;
-      for (const h of alle) {
-        if (!h.an) continue;
-        const inBahn = bahn.contains(h.el);
-        for (let i = 0; i < n; i++) h.schritt(1 / 120, t, inBahn ? vbx : 0, inBahn ? 0 : vy);
-        h.mal(t);
+      if (ruhig) return;
+      const t = ms / 1000, roh = t - zeit, dt = clamp(roh || 0.016, 0.001, 0.05); zeit = t;
+      const y = scrollY, alt = cam, z = fahrt(y); cam += (z - cam) * (1 - Math.exp(-9 * dt)); if (Math.abs(z - cam) < 0.05) cam = z;
+      vq += ((cam - alt) / dt - vq) * (1 - Math.exp(-20 * dt)); vy += ((y - sy) / dt - vy) * (1 - Math.exp(-12 * dt)); sy = y;
+      const s = B.schrank; s.cam = cam;
+      if (s.sicht && cam !== alt) {
+        bahn.style.transform = `translate3d(${cam.toFixed(2)}px,0,0)`;
+        H2.forEach((h, i) => { if (h) { const d = clamp(X[i] + cam, innerWidth); h.style.transform = `translate3d(${(d * 0.22).toFixed(2)}px,0,0)`; } });
       }
+      kopfzeile(y, cam);
+      s.zieh = vq; s.bild(dt, t, vq, 0); B.probe.bild(dt, t, 0, vy); B.mix.bild(dt, t, 0, vy); B.join.bild(dt, t, 0, vy);
+      /* Kommt ein Geraet nicht hinterher, wird feiner gerechnet als noetig: dann Aufloesung senken */
+      if (root.classList.contains("geladen") && roh < 0.2) { lang += roh > 0.0205 ? 1 : 0; zaeh += roh > 0.05 ? 1 : 0; if (++bilder === 90) { if (zaeh > 60 && B.schrank.dpr === 1 && y < 50) return still(); if (lang > 40) buehnen().forEach((b) => { if (b.dpr > 1) { b.dpr = Math.max(1, b.dpr - 0.5); b.groesse(); } }); bilder = lang = zaeh = 0; } }
       requestAnimationFrame(bild);
     };
     requestAnimationFrame(bild);
   }
+  kopfzeile(scrollY, 0);
 
-  /* Check zum Ausprobieren */
-  const probe = $(".probe"), stueck = von.get($(".pruefling")), lager = (k) => $(`[data-a="${k}"]`).innerHTML;
-  const warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
+  /* ---- Check zum Ausprobieren ---- */
+  const probe = $(".probe"), pel = $(".pruefling"), lager = (k) => $(`[data-a="${k}"] svg`);
+  const stueck = () => B.probe.teile[0], warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
   const DATEN = {
     strick: [[38, 24, 31, 44], "nein", "Lass es. Der Pulli passt zu zwei Teilen in deinem Schrank. Die 70 % Rabatt ändern daran nichts."],
     jacke: [[91, 88, 84, 90], "ja", "Absolut. Die Jeansjacke passt zu 14 deiner Sachen und steht deinen Farben."],
     tee: [[86, 92, 41, 70], "nein", "Lass es. Das Shirt ist okay, aber du hast schon drei davon."],
   };
-  const felder = [...probe.querySelectorAll("dl div")], urteil = $(".urteil");
-  let lauf = 0;
-  const haeng = async (k, id) => {
-    const b = $(".buehne").offsetWidth;
-    if (!ruhig) { stueck.tx = -b; await warte(330); if (id !== lauf) return false; }
-    stueck.el.innerHTML = lager(k); stueck.lies();
-    if (!ruhig) { stueck.x = b; stueck.vx = 0; stueck.tx = 0; }
-    return true;
+  const felder = $$("dl div", probe), urteil = $(".urteil"); let lauf = 0, haengt = "strick";
+  const haeng = async (k) => {
+    if (k === haengt) return; haengt = k;
+    if (ruhig) pel.replaceChildren(lager(k).cloneNode(true));
+    else await stueck().dreh(lager(k), k === "ja" || k === "nein" ? 1 : 0.84);
   };
   const zaehl = (dd, n, id) => {
     if (ruhig) { dd.textContent = n; return; }
-    const t0 = performance.now();
-    const f = (t) => { if (id !== lauf) return; const p = Math.min(1, Math.max(0, (t - t0) / 900)); dd.textContent = Math.round(n * (1 - (1 - p) ** 4)); if (p < 1) requestAnimationFrame(f); };
+    const t0 = performance.now(), f = (t) => { if (id !== lauf) return; const p = clamp((t - t0) / 800, 0, 1); dd.textContent = Math.round(n * (1 - (1 - p) ** 4)); if (p < 1) requestAnimationFrame(f); };
     requestAnimationFrame(f);
   };
+  /* Ein Lichtstreifen faehrt am Stoff hinunter, waehrenddessen kommen die vier Werte */
+  const abtasten = (id) => new Promise((r) => {
+    if (ruhig) return r();
+    const h = stueck(), t0 = performance.now(); let j = 0;
+    const f = (t) => {
+      const p = (t - t0) / 1700; if (id !== lauf || p >= 1) { h.scan = -1; return r(); }
+      h.scan = -0.08 + 1.16 * (p < 0.5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2);
+      const n = Math.floor(h.scan * 26); if (n > j && n > 2 && n < 26) { j = n; h.stoss(n * 21 + 10, 0, 6, 46, 0.3); h.wach = 1; }
+      requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+  const sag = (t) => { urteil.textContent = t; urteil.classList.remove("neu"); void urteil.offsetWidth; urteil.classList.add("neu"); };
   const pruef = async (k) => {
     const id = ++lauf, [werte, a, text] = DATEN[k];
-    probe.querySelectorAll("[data-teil]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.teil === k));
-    probe.classList.remove("laeuft");
-    felder.forEach((f) => { f.querySelector("dd").textContent = "–"; f.style.setProperty("--v", 0); });
-    urteil.textContent = "Placarset schaut kurz drauf …";
-    if (!await haeng(k, id)) return;
-    await warte(650); if (id !== lauf) return;
-    probe.classList.add("laeuft");
-    for (let i = 0; i < 4; i++) {
-      await warte(330); if (id !== lauf) return;
-      felder[i].style.setProperty("--v", werte[i] / 100); zaehl(felder[i].querySelector("dd"), werte[i], id);
-    }
-    await warte(700); if (id !== lauf) return;
-    probe.classList.remove("laeuft");
-    if (!await haeng(a, id)) return;
-    await warte(250); if (id !== lauf) return;
-    urteil.textContent = text;
+    $$("[data-teil]", probe).forEach((b) => b.setAttribute("aria-pressed", b.dataset.teil === k));
+    felder.forEach((f) => { $("dd", f).textContent = "–"; f.style.setProperty("--v", 0); });
+    sag("Placarset schaut kurz drauf …");
+    const gleich = k === haengt; await haeng(k); await warte(gleich ? 250 : 900); if (id !== lauf) return;
+    const fertig = abtasten(id);
+    for (let i = 0; i < 4; i++) { await warte(i ? 360 : 300); if (id !== lauf) return; felder[i].style.setProperty("--v", werte[i] / 100); zaehl($("dd", felder[i]), werte[i], id); }
+    await fertig; await warte(350); if (id !== lauf) return;
+    await haeng(a); await warte(450); if (id !== lauf) return;
+    sag(text);
   };
-  probe.querySelectorAll("[data-teil]").forEach((b) => { b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => pruef(b.dataset.teil)); });
-  const erst = new IntersectionObserver(([e]) => { if (e.isIntersecting) { erst.disconnect(); if (!lauf) pruef("strick"); } }, { threshold: 0.6 });
+  $$("[data-teil]", probe).forEach((b) => { b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => pruef(b.dataset.teil)); });
+  const erst = new IntersectionObserver(([e]) => { if (e.isIntersecting) { erst.disconnect(); setTimeout(() => { if (!lauf) pruef("strick"); }, ruhig ? 0 : 900); } }, { threshold: 0.6 });
   erst.observe($(".buehne"));
 
-  /* Outfit-Mixer: 3 Oberteile mal 3 Unterteile */
-  const O = ["tee", "strick", "hemd"], U = ["jeans", "rock", "weit"], UY = { jeans: 373, rock: 366, weit: 373 };
-  const mset = von.get($(".mset")); let nr = 0;
-  const misch = () => {
-    nr = (nr + 1) % 9;
-    const o = O[nr % 3], u = U[(nr + Math.floor(nr / 3)) % 3], eo = $(".o", mset.el), eu = $(".u", mset.el);
-    eo.setAttribute("href", "#t-" + o); eu.setAttribute("href", "#t-" + u); eu.setAttribute("y", UY[u]);
-    mset.om = (nr % 2 ? 1 : -1) * 2.4;
-    $(".zahl").textContent = `Outfit ${nr + 1} von 9`;
+  /* ---- Outfit-Mixer: 3 Oberteile mal 3 Unterteile ---- */
+  const O = ["tee", "strick", "hemd"], U = ["jeans", "rock", "weit"], UY = { jeans: 373, rock: 366, weit: 373 }, msvg = $(".mset svg"); let nr = 0;
+  const outfit = (n) => {
+    const o = O[n % 3], u = U[(n + Math.floor(n / 3)) % 3], s = msvg.cloneNode(true), eu = $(".u", s);
+    $(".o", s).setAttribute("href", "#t-" + o); eu.setAttribute("href", "#t-" + u); eu.setAttribute("y", UY[u]); return s;
   };
-  $("#misch").addEventListener("click", misch); mset.el.addEventListener("click", misch);
+  const misch = () => {
+    nr = (nr + 1) % 9; $(".zahl").textContent = `Outfit ${nr + 1} von 9`;
+    if (ruhig) $(".mset").replaceChildren(outfit(nr)); else B.mix.teile.find((h) => h.el.matches(".mset")).dreh(outfit(nr), 1);
+  };
+  $("#misch").addEventListener("click", misch);
+  let ab = [0, 0]; $(".mset").addEventListener("pointerdown", (e) => { ab = [e.clientX, e.clientY]; });
+  $(".mset").addEventListener("click", (e) => { if (Math.hypot(e.clientX - ab[0], e.clientY - ab[1]) < 8) misch(); });
+
+  /* Wer sich eintraegt, bekommt den Kopf frei */
+  const wl = $("#wl2");
+  new MutationObserver((_, m) => { if (!wl.classList.contains("done")) return; m.disconnect(); if (ruhig) $(".jtrag").replaceChildren(lager("frei").cloneNode(true)); else B.join.teile[0].dreh(lager("frei"), 0.95); }).observe(wl, { attributeFilter: ["class"] });
 })();
