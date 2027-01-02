@@ -39,32 +39,40 @@ document.querySelectorAll("form.wl").forEach((f) => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   root.classList.add("js");
   let ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const kopf = $(".top"), schrank = $(".schrank"), pin = $(".pin"), bahn = $(".bahn"), szenen = $$(".szene"), HOCH = () => kopf.offsetHeight;
-  const hex = (c) => Stoff.farbe(c), DUNKEL = "#5E1A2C";
-
-  /* ---- Buehnen aufbauen. Klappt WebGL nicht, bleibt die ruhige Fassung stehen. ---- */
-  const B = {};
-  const still = () => { ruhig = true; root.classList.remove("bewegt"); bahn.style.transform = ""; $$(".szene h2").forEach((h) => { h.style.transform = ""; }); kopf.style.background = ""; $$("canvas.stoff").forEach((c) => c.remove()); $$(".live").forEach((e) => e.classList.remove("live")); mess(); };
-  const buehnen = () => ruhig ? [] : Object.values(B);
+  const kopf = $(".top"), schrank = $(".schrank"), pin = $(".pin"), kaps = $$(".kap"), stange = $(".stange", pin), DUNKEL = "#5E1A2C";
+  const seiteBauen = (h, svg, rel) => h.bauen(svg, rel);
+  const sanft = (a, b, x) => { const f = clamp((x - a) / (b - a), 0, 1); return f * f * f * (f * (f * 6 - 15) + 10); };
+  const misch3 = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f), rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
   /* ---- Masse: einmal lesen, beim Scrollen nur noch rechnen ---- */
-  let X = [], H2 = [], oben = 0, weg = 0, flaechen = [];
+  const B = {}, buehnen = () => ruhig ? [] : Object.values(B);
+  let oben = 0, weg = 1, tief = 0, flaechen = [], KH = 72;
   const mess = () => {
-    const y = scrollY;
+    const y = scrollY; KH = kopf.offsetHeight;
     flaechen = $$("[data-bg]").filter((e) => ruhig || !schrank.contains(e)).map((e) => ({ y: e.getBoundingClientRect().top + y, c: e.dataset.bg }));
     flaechen.push({ y: $(".foot").getBoundingClientRect().top + y, c: DUNKEL });
     if (ruhig) return;
-    oben = schrank.offsetTop; weg = schrank.offsetHeight - pin.offsetHeight;
-    flaechen.unshift({ y: 0, c: "" }, { y: oben + weg + 1, c: szenen.at(-1).dataset.bg }); X = szenen.map((s) => s.offsetLeft); H2 = szenen.map((s) => $("h2", s));
-    B.schrank.opt.bahnen.stange = HOCH(); B.schrank.opt.bahnen.x = X;
+    oben = schrank.offsetTop; weg = schrank.offsetHeight - pin.offsetHeight; tief = kaps[0].offsetHeight;
+    flaechen.unshift({ y: 0, c: "" }, { y: oben + weg + 1, c: kaps.at(-1).dataset.bg });
     buehnen().forEach((b) => b.mess());
   };
+  const still = () => { ruhig = true; root.classList.remove("bewegt"); $$(".kt").forEach((h) => h.removeAttribute("style")); kopf.style.background = stange.style.background = ""; $$("canvas.stoff").forEach((c) => c.remove()); $$(".live").forEach((e) => e.classList.remove("live")); mess(); };
+  let haupt, anh, menge = [];
   if (!ruhig) {
     try {
       root.classList.add("bewegt");
-      const fl = (k) => new Float32Array(szenen.flatMap((s) => k(s.dataset.bg)));
-      B.schrank = new Buehne(pin, { huelle: schrank, rahmen: bahn, aus: still, bahnen: { stange: 72, x: [0, 1e5, 1e5, 1e5, 1e5], farben: fl(hex), stangen: fl((c) => hex(c === DUNKEL ? "#F4B6C6" : DUNKEL)) } });
-      B.probe = new Buehne($(".buehne"), { aus: still });
+      /* Der eine Buegel: Platz fuer den Stoff ist das, was der Text uebrig laesst */
+      const platz = () => {
+        const W = pin.clientWidth, H = kaps[0].offsetHeight, schmal = W <= 900;
+        Object.assign(haupt, { px: schmal ? W / 2 : W * 0.72, py: KH, ho: H, br: W * 0.5, maxb: schmal ? Math.min(W * 0.84, 460) : W * 0.46 });
+        haupt.rel = kaps.map((k) => (schmal ? H - $(".kt", k).offsetHeight - 30 : H - 44) / H);
+        haupt.seiten.forEach((s, i) => { s.rel = haupt.rel[i]; });
+        const s = haupt.seiten[2], r = anh.ho = (s ? s.bh : H * 0.6) * 0.44; anh.br = r * 0.56; anh.maxb = 1e4;
+      };
+      B.schrank = new Buehne(pin, { aus: still, grund: [...Stoff.farbe(kaps[0].dataset.bg), 1], mess: platz });
+      const T = B.schrank.teile; haupt = T.find((h) => h.el.matches(".haupt")); anh = T.find((h) => h.el.matches(".anh")); menge = T.filter((h) => h !== haupt && h !== anh);
+      Object.assign(anh, { an: haupt, ax: 0.42, ay: 0.3, skal: 0 });
+      B.probe = new Buehne($(".probe"), { aus: still });
       B.mix = new Buehne($(".mix"), { aus: still });
       B.join = new Buehne($(".join"), { aus: still });
     } catch { still(); }
@@ -72,75 +80,85 @@ document.querySelectorAll("form.wl").forEach((f) => {
   mess();
 
   /* Kopfzeile: uebernimmt die Farbe darunter genau an der Kante, nicht erst danach */
-  const marke = $(".brand", kopf), pille = $(".pill", kopf); let stand = "";
-  const kopfzeile = (y, cam) => {
-    const h = HOCH0; let i = 0; while (i + 1 < flaechen.length && flaechen[i + 1].y <= y) i++;
+  let stand = "";
+  const kopfzeile = (y, dunkel) => {
+    let i = 0; while (i + 1 < flaechen.length && flaechen[i + 1].y <= y) i++;
     const a = flaechen[i], b = flaechen[i + 1], k = b && a.c ? b.y - y : 1e9;
-    const imSchrank = a.c === ""; let m = a.c === DUNKEL, p = m;
-    if (imSchrank) { const unter = (x) => { let n = 0; while (n + 1 < X.length && X[n + 1] + cam < x) n++; return szenen[n].dataset.bg === DUNKEL; }; m = unter(MX); p = unter(PX); }
-    if (k < h / 2) m = p = b.c === DUNKEL;
-    const neu = k < h ? `linear-gradient(${a.c || "transparent"} ${k.toFixed(1)}px,${b.c} ${k.toFixed(1)}px)` : a.c || "transparent", s = neu + m + p;
+    const d = k < KH / 2 ? b.c === DUNKEL : a.c ? a.c === DUNKEL : dunkel;
+    const neu = k < KH ? `linear-gradient(${a.c} ${k.toFixed(1)}px,${b.c} ${k.toFixed(1)}px)` : a.c || "transparent", s = neu + d;
     if (s === stand) return; stand = s;
-    kopf.style.background = neu; marke.classList.toggle("dunkel", m); pille.classList.toggle("dunkel", p);
-  };
-  let HOCH0 = 72, MX = 0, PX = 0;
-  const kopfMass = () => { HOCH0 = HOCH(); const a = marke.getBoundingClientRect(), b = pille.getBoundingClientRect(); MX = a.left + a.width / 2; PX = b.left + b.width / 2; };
-  kopfMass();
-
-  /* Fahrt an der Stange: jede Szene bekommt einen Moment zum Stehenbleiben */
-  const sanft = (f) => f * 0.3 + 0.7 * f * f * f * (f * (f * 6 - 15) + 10);
-  const fahrt = (y) => {
-    const n = X.length - 1, p = clamp((y - oben) / weg, 0, 1) * n, i = Math.min(n - 1, Math.floor(p));
-    return -(X[i] + (X[i + 1] - X[i]) * sanft(p - i));
+    kopf.style.background = neu; kopf.classList.toggle("dunkel", d);
   };
 
-  if (ruhig) { addEventListener("scroll", () => kopfzeile(scrollY, 0), { passive: true }); }
+  if (ruhig) { addEventListener("scroll", () => kopfzeile(scrollY), { passive: true }); }
   else {
-    let cam = fahrt(scrollY), zeit = 0, zaeh = 0, sy = scrollY, vy = 0, vq = 0, lang = 0, bilder = 0, breit = innerWidth;
+    const grund = kaps.map((k) => Stoff.farbe(k.dataset.bg)), rohr = kaps.map((k) => Stoff.farbe(k.dataset.bg === DUNKEL ? "#F4B6C6" : DUNKEL)), texte = kaps.map((k) => $(".kt", k)), n = kaps.length - 1;
+    const stelle = () => clamp((scrollY - oben) / weg, 0, 1) * n;
     if (location.hash) $(location.hash)?.scrollIntoView();
-    const neu = () => { if (innerWidth === breit && matchMedia("(pointer: coarse)").matches) return; breit = innerWidth; mess(); kopfMass(); cam = fahrt(scrollY); };
-    addEventListener("resize", neu);
-    document.fonts.ready.then(() => { mess(); kopfMass(); });
+    let p = stelle(), zeit = 0, zaeh = 0, sy = scrollY, vy = 0, lang = 0, bilder = 0, breit = innerWidth, gemalt = -1;
+    addEventListener("resize", () => { if (innerWidth === breit && matchMedia("(pointer: coarse)").matches) return; breit = innerWidth; mess(); gemalt = -1; });
+    document.fonts.ready.then(mess);
     $$("details").forEach((d) => d.addEventListener("toggle", () => setTimeout(mess, 400)));
-    szenen[0].addEventListener("focusin", (e) => { if (cam < -40 && e.target.matches(":focus-visible")) scrollTo({ top: 0 }); });
+    kaps[0].addEventListener("focusin", (e) => { if (p > 0.3 && e.target.matches(":focus-visible")) scrollTo({ top: 0 }); });
+    menge.forEach((h) => { h.x = h.tx = (h.px < innerWidth / 2 ? -1 : 1) * innerWidth; });
 
-    /* Teile, die erst hereingeschoben werden, wenn man bei ihnen ankommt */
-    [[B.probe, ".pruefling", ".buehne"], [B.mix, ".mkleid", ".mix"], [B.mix, ".mset", ".mix"], [B.join, ".jtrag", ".join"]].forEach(([b, s, w], i) => {
-      const h = b.teile.find((q) => q.el.matches(s)); h.x = h.tx = (i % 2 ? -1 : 1) * innerWidth; h.el.classList.add("live");
-      const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { h.tx = 0; o.disconnect(); } }, { threshold: 0.2 }); o.observe($(w));
-    });
+    /* Teile drehen sich ins Bild, wenn man bei ihnen ankommt */
+    [B.probe, B.mix, B.join].forEach((b) => b.teile.forEach((h, i) => {
+      h.g = -2.4; h.hg.fill(-2.4); h.halt = true; h.el.classList.add("live");
+      const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { h.halt = false; o.disconnect(); } }, { threshold: 0.15 }); o.observe(h.el);
+    }));
 
-    /* Erst der Mantel, dann der Rest der Stange, danach die unteren Buehnen */
+    /* Erst der Mantel, dann was sich darunter verbirgt, danach die unteren Buehnen */
     (async () => {
-      const [m, ...r] = B.schrank.teile; await m.bereit(); m.om = -1.5; m.go = 2.2; m.wach = 1; m.stoss(220, 500, 0, -700, 0.5);
-      for (const h of r) await h.bereit();
+      await haupt.seite(0, $(".kb svg", kaps[0]), haupt.rel[0]); haupt.da = true; root.classList.add("haengt");
+      haupt.om = -1.9; haupt.go = 2.6; haupt.wach = 1; haupt.stoss(260, 700, 0, -900, 0.5);
+      for (let i = 1; i <= n; i++) await haupt.seite(i, $(".kb svg", kaps[i]), haupt.rel[i]);
+      mess(); await anh.seite(0, $(".schild svg")); anh.da = true;
+      for (const h of menge) await h.bereit();
       for (const b of [B.probe, B.mix, B.join]) await b.lade();
+      for (const k of ["nein", "ja", "jacke", "tee"]) await vorrat(k);
       buehnen().forEach((b) => { b.geladen = true; }); root.classList.add("geladen");
     })().catch(still);
 
     const bild = (ms) => {
       if (ruhig) return;
       const t = ms / 1000, roh = t - zeit, dt = clamp(roh || 0.016, 0.001, 0.05); zeit = t;
-      const y = scrollY, alt = cam, z = fahrt(y); cam += (z - cam) * (1 - Math.exp(-9 * dt)); if (Math.abs(z - cam) < 0.05) cam = z;
-      vq += ((cam - alt) / dt - vq) * (1 - Math.exp(-20 * dt)); vy += ((y - sy) / dt - vy) * (1 - Math.exp(-12 * dt)); sy = y;
-      const s = B.schrank; s.cam = cam;
-      if (s.sicht && cam !== alt) {
-        bahn.style.transform = `translate3d(${cam.toFixed(2)}px,0,0)`;
-        H2.forEach((h, i) => { if (h) { const d = clamp(X[i] + cam, innerWidth); h.style.transform = `translate3d(${(d * 0.22).toFixed(2)}px,0,0)`; } });
+      const y = scrollY, z = stelle(); p += (z - p) * (1 - Math.exp(-13 * dt)); if (Math.abs(z - p) < 0.0004) p = z;
+      vy += ((y - sy) / dt - vy) * (1 - Math.exp(-12 * dt)); sy = y;
+      const i = Math.min(n - 1, Math.floor(p)), f = p - i, m = sanft(0.42, 0.58, f);
+      if (B.schrank.sicht && p !== gemalt) {
+        gemalt = p;
+        haupt.tg = (i + sanft(0.2, 0.8, f)) * Math.PI;
+        B.schrank.grundfarbe = [...misch3(grund[i], grund[i + 1], m), 1]; stange.style.background = rgb(misch3(rohr[i], rohr[i + 1], m));
+        /* Am Handy steht der Text unter dem Stoff: er kommt von unten und verschwindet an Ort und Stelle */
+        const schmal = breit <= 900;
+        texte.forEach((e, j) => {
+          const d = p - j, o = 1 - (schmal && d > 0 ? sanft(0.06, 0.36, d) : sanft(0.24, 0.5, Math.abs(d)));
+          e.style.opacity = o.toFixed(3); e.style.transform = `translate3d(0,${(schmal && d > 0 ? 0 : -d * tief * 0.34).toFixed(1)}px,0)`; e.style.visibility = o ? "" : "hidden";
+        });
+        const voll = sanft(0.3, 0.8, p) * (1 - sanft(1.2, 1.7, p));
+        menge.forEach((h, j) => { h.tx = (1 - voll) * (h.px < innerWidth / 2 ? -1 : 1) * innerWidth * (0.85 + 0.1 * (j % 3)); h.grund = clamp((h.px - innerWidth / 2) / innerWidth * 1.5, 0.75); });
+        anh.soll = sanft(1.72, 1.9, p) * (1 - sanft(2.12, 2.3, p));
       }
-      kopfzeile(y, cam);
-      s.zieh = vq; s.bild(dt, t, vq, 0); B.probe.bild(dt, t, 0, vy); B.mix.bild(dt, t, 0, vy); B.join.bild(dt, t, 0, vy);
-      /* Kommt ein Geraet nicht hinterher, wird feiner gerechnet als noetig: dann Aufloesung senken */
-      if (root.classList.contains("geladen") && roh < 0.2) { lang += roh > 0.0205 ? 1 : 0; zaeh += roh > 0.05 ? 1 : 0; if (++bilder === 90) { if (zaeh > 60 && B.schrank.dpr === 1 && y < 50) return still(); if (lang > 40) buehnen().forEach((b) => { if (b.dpr > 1) { b.dpr = Math.max(1, b.dpr - 0.5); b.groesse(); } }); bilder = lang = zaeh = 0; } }
+      anh.skal += ((anh.soll || 0) - anh.skal) * (1 - Math.exp(-14 * dt));
+      kopfzeile(y, kaps[m > 0.5 ? i + 1 : i].dataset.bg === DUNKEL);
+      B.schrank.bild(dt, t, vy); B.probe.bild(dt, t, vy); B.mix.bild(dt, t, vy); B.join.bild(dt, t, vy);
+      /* Kommt ein Geraet nicht hinterher, Aufloesung senken. Reicht das nicht, ruhige Fassung. */
+      if (root.classList.contains("geladen") && roh < 0.2) {
+        lang += roh > 0.0205 ? 1 : 0; zaeh += roh > 0.05 ? 1 : 0;
+        if (++bilder === 90) { if (zaeh > 60 && B.schrank.dpr === 1 && y < 50) return still(); if (lang > 40) buehnen().forEach((b) => { if (b.dpr > 1) { b.dpr = Math.max(1, b.dpr - 0.5); b.groesse(); } }); bilder = lang = zaeh = 0; }
+      }
       requestAnimationFrame(bild);
     };
     requestAnimationFrame(bild);
   }
-  kopfzeile(scrollY, 0);
+  kopfzeile(scrollY, false);
 
   /* ---- Check zum Ausprobieren ---- */
   const probe = $(".probe"), pel = $(".pruefling"), lager = (k) => $(`[data-a="${k}"] svg`);
-  const stueck = () => B.probe.teile[0], warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
+  const stueck = () => B.probe.teile[0], REL = (k) => k === "ja" || k === "nein" ? 1 : 0.84, fertigeSeiten = {};
+  const vorrat = (k) => fertigeSeiten[k] ||= (k === "strick" ? Promise.resolve(stueck().seiten[0]) : seiteBauen(stueck(), lager(k), REL(k)));
+  const warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
   const DATEN = {
     strick: [[38, 24, 31, 44], "nein", "Lass es. Der Pulli passt zu zwei Teilen in deinem Schrank. Die 70 % Rabatt ändern daran nichts."],
     jacke: [[91, 88, 84, 90], "ja", "Absolut. Die Jeansjacke passt zu 14 deiner Sachen und steht deinen Farben."],
@@ -150,7 +168,7 @@ document.querySelectorAll("form.wl").forEach((f) => {
   const haeng = async (k) => {
     if (k === haengt) return; haengt = k;
     if (ruhig) pel.replaceChildren(lager(k).cloneNode(true));
-    else await stueck().dreh(lager(k), k === "ja" || k === "nein" ? 1 : 0.84);
+    else stueck().dreh(await vorrat(k));
   };
   const zaehl = (dd, n, id) => {
     if (ruhig) { dd.textContent = n; return; }
@@ -192,9 +210,10 @@ document.querySelectorAll("form.wl").forEach((f) => {
     const o = O[n % 3], u = U[(n + Math.floor(n / 3)) % 3], s = msvg.cloneNode(true), eu = $(".u", s);
     $(".o", s).setAttribute("href", "#t-" + o); eu.setAttribute("href", "#t-" + u); eu.setAttribute("y", UY[u]); return s;
   };
-  const misch = () => {
-    nr = (nr + 1) % 9; $(".zahl").textContent = `Outfit ${nr + 1} von 9`;
-    if (ruhig) $(".mset").replaceChildren(outfit(nr)); else B.mix.teile.find((h) => h.el.matches(".mset")).dreh(outfit(nr), 1);
+  const mixer = () => B.mix.teile.find((h) => h.el.matches(".mset"));
+  const misch = async () => {
+    nr = (nr + 1) % 9; const s = outfit(nr); $(".zahl").textContent = `Outfit ${nr + 1} von 9`;
+    if (ruhig) $(".mset").replaceChildren(s); else mixer().dreh(await seiteBauen(mixer(), s, 1));
   };
   $("#misch").addEventListener("click", misch);
   let ab = [0, 0]; $(".mset").addEventListener("pointerdown", (e) => { ab = [e.clientX, e.clientY]; });
@@ -202,5 +221,5 @@ document.querySelectorAll("form.wl").forEach((f) => {
 
   /* Wer sich eintraegt, bekommt den Kopf frei */
   const wl = $("#wl2");
-  new MutationObserver((_, m) => { if (!wl.classList.contains("done")) return; m.disconnect(); if (ruhig) $(".jtrag").replaceChildren(lager("frei").cloneNode(true)); else B.join.teile[0].dreh(lager("frei"), 0.95); }).observe(wl, { attributeFilter: ["class"] });
+  new MutationObserver(async (_, m) => { if (!wl.classList.contains("done")) return; m.disconnect(); if (ruhig) $(".jtrag").replaceChildren(lager("frei").cloneNode(true)); else B.join.teile[0].dreh(await seiteBauen(B.join.teile[0], lager("frei"), 0.95)); }).observe(wl, { attributeFilter: ["class"] });
 })();

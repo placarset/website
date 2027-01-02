@@ -81,8 +81,8 @@ h2{font-size:clamp(40px,6.4vw,80px);margin-bottom:24px}
 .start .top .w{height:var(--k)}
 .start .top{background:var(--bb)}
 .start .brand,.start .top .pill{transition:color .25s,background-color .25s,transform .16s cubic-bezier(.2,.8,.2,1)}
-.start .brand.dunkel{color:var(--pk)}
-.start .pill.dunkel{background:var(--pk);color:var(--bx)}
+.start .dunkel .brand{color:var(--pk)}
+.start .dunkel .pill{background:var(--pk);color:var(--bx)}
 .start section{padding:0;position:relative}
 .start main{overflow-x:clip}
 .start h2{text-wrap:balance}
@@ -90,7 +90,7 @@ h2{font-size:clamp(40px,6.4vw,80px);margin-bottom:24px}
 .hang{position:relative}
 .stoff{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .live svg{visibility:hidden}
-.bewegt .hang{touch-action:pan-y;-webkit-user-select:none;user-select:none;z-index:3}
+.bewegt .hang{touch-action:pan-y;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;z-index:3}
 @media(hover:hover){.bewegt .hang{cursor:grab}.bewegt .hang.zu{cursor:grabbing}}
 .hang svg{display:block;width:100%;height:auto;overflow:visible;fill:currentColor}
 .tl{--f:var(--bx);--c:var(--cr)}
@@ -108,8 +108,6 @@ h2{font-size:clamp(40px,6.4vw,80px);margin-bottom:24px}
 .start .hero{background:var(--bb)}
 .start h1{letter-spacing:-.045em}
 .start h1 em{font-size:1.12em;letter-spacing:-.005em;line-height:0;padding-right:.04em}
-.start .hero .w{max-width:1360px;width:100%;display:grid;height:100%;min-height:calc(100svh - var(--k));grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
-.start .htext{padding:40px 0 56px;grid-area:1/1;position:relative;z-index:4}
 .start h1{font-size:clamp(40px,min(7.8vw,13vh),112px);margin-bottom:clamp(20px,2.6vw,36px)}
 h1 .z{display:block;white-space:nowrap;overflow:clip;overflow-clip-margin:.22em;line-height:.98}
 h1 .z>span{display:block}
@@ -118,45 +116,40 @@ h1 .z>span{display:block}
 .js h1 .z:nth-child(2)>span{animation-delay:.09s}.js h1 .z:nth-child(3)>span{animation-delay:.18s}
 @keyframes hoch{from{transform:translateY(115%)}}
 .hero .lead{max-width:33ch;margin-bottom:36px}
-.hmantel{grid-area:1/2;align-self:start;justify-self:center;width:min(100%,calc((100svh - 110px)*.65),600px)}
 
-/* Schrank: Fahrt an der Stange. Ohne Bewegung stehen die Szenen untereinander. */
-.szene{--b:100vw;color:var(--bx)}
-.sz1{background:var(--cr)}.sz2{background:var(--pk)}.sz3{background:var(--bx);color:var(--pk)}.sz4{background:var(--bb)}
-.sz2 .tl{--c:var(--pk)}.sz3 .tl{--f:var(--pk);--c:var(--bx)}
-.szene:not(.hero){height:calc(100svh - var(--k));min-height:520px;overflow:clip}
-.szene h2{position:absolute;z-index:4;margin:0;left:max(clamp(20px,4vw,40px),calc((100vw - 1360px)/2 + 40px));bottom:clamp(32px,6vh,64px);will-change:transform}
-.szene .hang{flex:none}
-.reihe{display:flex;justify-content:center}
-.reihe svg,.mitschild svg{height:100%;width:auto}
-/* 1: gequetscht voll */
-.voll{justify-content:flex-start;padding-left:3vw}
-.voll .hang{height:min(54svh,62vw);margin:0 calc(min(54svh,62vw)*-.465 + 7vw)}
-.voll .gross{position:absolute;left:50%;height:68svh;transform:translateX(-50%);margin:0}
-.dick .cloth,.dick use{paint-order:stroke;stroke:var(--c,#F7F2EE);stroke-width:44;stroke-linejoin:round}
-.dick use{stroke-width:57}
-.sz1 h2{font-size:clamp(34px,min(6.4vw,10.5vh),104px);white-space:nowrap}
-/* 2: ein Fehlkauf, sonst nichts */
-.mitschild{position:absolute;right:7vw;top:0;height:min(80svh,46vw)}
-.fehl{height:100%}
-.schild{position:absolute!important;left:60%;top:20%;height:36%}
-.leer{display:flex;gap:3vw;position:absolute;left:max(4vw,calc((100vw - 1360px)/2));top:0}
-.leer .hang{width:clamp(150px,17vw,240px)}
-.sz2 h2{font-size:clamp(34px,min(5.6vw,9.4vh),88px);max-width:8.6em}
-/* 3: drei fertige Outfits */
-.sz3 .reihe{justify-content:flex-end;gap:2.4vw;padding-right:max(3vw,calc((100vw - 1440px)/2))}
-.sz3 .hang{height:min(76svh,46vw)}
-.sz3 h2{font-size:clamp(34px,min(4.3vw,8.2vh),74px);max-width:5.4em;text-wrap:wrap}
-/* 4: Ruhe */
-.sz4 .gross{height:82svh;margin-right:22vw}
-.sz4 h2{left:auto;right:max(5vw,calc((100vw - 1360px)/2 + 40px));max-width:5.2em;font-size:clamp(34px,min(5.6vw,9.4vh),88px)}
+/* Ein Buegel, der sich beim Scrollen umzieht. Ohne Bewegung stehen die Kapitel untereinander. */
+.pin>.stange{z-index:5}
+.kap{position:relative;color:var(--bx);overflow:clip;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;min-height:calc(100svh - var(--k));border-top:12px solid}
+.hero{background:var(--bb);border-top:0}.k1{background:var(--cr)}.k2{background:var(--pk)}.k3{background:var(--bx);color:var(--pk)}.k4{background:var(--bb)}
+.k2 .tl,.k2 .tag{--c:var(--pk)}.k3 .tl{--f:var(--pk);--c:var(--bx)}
+.kt{position:relative;z-index:4;padding:40px 0 56px max(clamp(20px,4vw,40px),calc((100vw - 1360px)/2 + 40px))}
+.kap h2{margin:0;font-size:clamp(34px,min(6vw,11vh),100px);max-width:8em}
+.kb{align-self:start;display:flex;justify-content:center;position:relative}
+.kb>svg{height:calc(100svh - 130px);max-width:88%;width:auto;fill:currentColor;overflow:visible}
+.k1 .kt,.k2 .kt{align-self:end}
+.menge{position:absolute;inset:0;overflow:clip}
+.menge .hang{position:absolute;top:0;height:min(46svh,44vw);transform:translateX(-50%)}
+.menge svg{height:100%;width:auto}
+.m0{left:4%}.m1{left:19%}.m2{left:35%}.m3{left:51%}.m4{left:66%}.m5{left:81%}.m6{left:96%}
+.menge .tl{--c:var(--cr);--f:var(--pk)}.menge .m1 .tl,.menge .m3 .tl,.menge .m5 .tl{--f:var(--bb)}.menge .m4 .tl{--f:var(--bg)}
+.schild{position:absolute;left:62%;top:24%;width:110px}.schild svg{width:100%;height:auto}
 
 .bewegt .top{position:fixed;left:0;right:0}
-.bewegt .schrank{height:calc(100svh + 340vh);background:var(--bb)}
-.bewegt .pin{position:sticky;top:0;height:100lvh;overflow:clip;padding-top:var(--k)}
-.bewegt .bahn{display:flex;width:max-content;height:calc(100svh - var(--k));position:relative;z-index:3;will-change:transform}
-.bewegt .szene{flex:none;width:100vw;height:100%;min-height:0;background:none!important;overflow:visible}
-.bewegt .szene .stange{display:none}
+.bewegt .schrank{height:calc(100svh + 360svh);background:var(--bb)}
+.bewegt .pin{position:sticky;top:0;height:100svh;overflow:clip}
+@supports(height:100lvh){.bewegt .pin{height:100lvh}}
+.bewegt .pin>.stange{top:var(--k)}
+.bewegt .kap{position:absolute;left:0;right:0;top:var(--k);height:calc(100svh - var(--k));min-height:0;background:none;border:0;overflow:visible;pointer-events:none}
+.bewegt .kap .btns{pointer-events:auto}
+.bewegt .kb,.bewegt .menge{visibility:hidden}
+.bewegt .kb{position:absolute;left:50%;top:0}
+.haengt .kap .kb{visibility:hidden}
+.bewegt:not(.haengt) .hero .kb{visibility:visible;z-index:3;position:absolute;left:72%;top:0;transform:translateX(-50%)}
+.bewegt:not(.haengt) .hero .kb svg{height:calc(100svh - var(--k) - 44px);max-width:46vw}
+.bewegt .kt{will-change:transform,opacity}
+.haupt{position:absolute!important;left:46%;right:0;top:var(--k);bottom:0}
+.anh{display:none}
+html:not(.bewegt) .haupt{display:none}
 html:not(.bewegt) .hang{pointer-events:none}
 
 /* Check zum Ausprobieren */
@@ -165,17 +158,19 @@ html:not(.bewegt) .hang{pointer-events:none}
 .ptext{grid-area:t;padding-top:clamp(40px,4.4vw,64px)}.buehne{grid-area:b}.bon{grid-area:r}.wahl{grid-area:w}
 .probe h2{font-size:clamp(38px,4.3vw,62px)}
 .wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:28px 0 32px}
-.wahl button{border:0;border-radius:20px;background:transparent;box-shadow:inset 0 0 0 2px var(--bx);color:var(--bx);font:600 16px/1.2 "Familjen Grotesk",system-ui,sans-serif;padding:16px 8px 14px;cursor:pointer;display:grid;gap:12px;justify-items:center;align-content:space-between;transition:transform .16s cubic-bezier(.2,.8,.2,1),background-color .2s,color .2s}
-.wahl .tl{height:96px;width:auto;overflow:visible;fill:currentColor;--c:var(--pk)}
-.wahl button[aria-pressed=true]{background:var(--bx);color:var(--pk)}
-.wahl button[aria-pressed=true] .tl{--f:var(--pk);--c:var(--bx)}
+.wahl button{border:0;background:transparent;color:var(--bx);font:600 16px/1.2 "Familjen Grotesk",system-ui,sans-serif;padding:0 2px 8px;cursor:pointer;display:grid;gap:12px;justify-items:center;align-content:space-between;transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.wahl .tl{height:112px;width:auto;overflow:visible;fill:currentColor;--c:var(--pk);transform-origin:50% 0;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+.wahl span{padding:7px 12px;border-radius:99px;transition:background-color .2s,color .2s}
+.wahl button[aria-pressed=true] span{background:var(--bx);color:var(--pk)}
+.wahl button[aria-pressed=true] .tl{transform:scale(1.12)}
+@media(hover:hover){.wahl button:hover .tl{transform:rotate(-5deg) scale(1.06)}}
 .buehne{position:relative;min-height:calc(100svh - var(--k));display:flex;justify-content:center;margin-right:calc((100vw - min(100vw,1360px))/-2 - clamp(20px,4vw,40px))}
-.buehne .stoff{left:-18%;width:118%}
 @media(min-width:901px){.buehne .stange{display:none}}
+.probe .stoff,.mix .stoff,.join .stoff{height:115%}
 .pruefling{height:min(84svh,800px);display:flex;justify-content:center}
 .pruefling svg{height:100%;width:auto;max-width:88vw}
 .pruefling .tl{height:84%;--c:var(--pk)}
-.probe .ans,.pruefling{--c:var(--pk)}
+.pruefling,.probe .lager .tl{--c:var(--pk)}
 .bon dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
 .bon dl div{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:17px;font-weight:600}
 .bon dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
@@ -189,7 +184,6 @@ html:not(.bewegt) .hang{pointer-events:none}
 
 /* Outfit-Mixer */
 .mix{background:var(--bx);color:var(--pk)}
-.mix{overflow:clip}
 .mix .w{max-width:1360px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"k t m" "k b m";grid-template-rows:1fr 1fr;column-gap:clamp(24px,4vw,64px);padding-bottom:clamp(56px,8vw,110px)}
 .mix h2{font-size:clamp(44px,5.4vw,84px)}
 .mtext{grid-area:t;align-self:end;padding-top:56px}
@@ -229,7 +223,6 @@ details p{padding:0 40px 24px 0;max-width:56ch}
 /* Eintragen */
 .start .join{background:var(--bb);color:var(--bx);text-align:left;scroll-margin-top:var(--k)}
 .start .join .w{max-width:1360px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,6vw,96px);align-items:center;padding-bottom:clamp(64px,8vw,110px)}
-.start .join{overflow:clip}
 .jtrag{align-self:start;width:min(100%,540px,calc((100svh - 130px)*.65));justify-self:center}
 .jtext{padding-top:56px}
 .gr{font-size:clamp(34px,4.2vw,60px);font-weight:700;letter-spacing:-.035em;line-height:1;text-wrap:balance;margin-bottom:22px}
@@ -245,31 +238,26 @@ details p{padding:0 40px 24px 0;max-width:56ch}
 
 @media(max-width:900px){
  .probe .w,.mix .w,.etikett .w,.start .join .w{grid-template-columns:minmax(0,1fr)}
- .start .hero .w{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:0}
- .hmantel{grid-area:1/1;width:auto;height:calc(100svh - var(--k) - clamp(330px,88vw,410px))}
- .hmantel svg{height:100%;width:auto}
- .start .htext{grid-area:2/1;align-self:end;padding:12px 0 24px}
- .start h1{font-size:clamp(34px,min(11.4vw,7svh),84px);margin-bottom:14px}
- .hero .lead{margin-bottom:20px;max-width:38ch}
  .buehne .stange{left:0;right:0}.probe>.stange{display:none}
- .start .szene:not(.hero) h2{left:20px;right:20px;max-width:none;white-space:normal;bottom:max(28px,5svh);font-size:clamp(34px,min(10.4vw,6.6svh),72px);text-wrap:balance}
- .voll{padding-left:14vw}.voll .hang{height:min(46svh,92vw);margin:0 calc(min(46svh,92vw)*-.465 + 13vw)}
- .voll .weit{display:none}
- .voll .gross{height:min(60svh,112vw);margin:0}
- .mitschild{right:auto;left:50%;transform:translateX(-50%);height:min(58svh,102vw)}
- .leer{display:none}
- .sz3 .reihe{justify-content:center;padding:0;gap:0}
- .sz3 .hang{height:min(64svh,128vw);margin:0 -5vw}
- .sz3 .hang:nth-child(3){display:none}
- .sz4 .gross{height:min(64svh,140vw);margin:0}
+ .start h1{font-size:clamp(34px,min(11.6vw,7svh),84px);margin-bottom:12px}
+ .hero .lead{margin-bottom:18px;max-width:38ch}
+ .kap{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto}
+ .kt{grid-area:2/1;padding:0 20px max(22px,3svh);align-self:end}
+ .kb{grid-area:1/1}
+ .kb>svg{height:56svh}
+ .kap h2{font-size:clamp(36px,min(11.4vw,7svh),84px);max-width:none;text-wrap:balance}
+ .menge .hang{height:min(40svh,76vw)}
+ .m0{left:-4%}.m1{left:16%}.m2{left:88%}.m3{left:106%}.m4{left:66%}.m5{left:36%}.m6{display:none}
+ .haupt{left:0;bottom:auto;height:60svh}
+ .bewegt:not(.haengt) .hero .kb{left:50%}
+ .bewegt:not(.haengt) .hero .kb svg{height:calc(100svh - var(--k) - min(330px,46svh));max-width:84vw}
  .probe .w{grid-template-areas:"t" "b" "w" "r";grid-template-rows:none}
  .buehne{min-height:0;height:min(46svh,104vw);margin:28px -20px 0}
- .buehne .stoff{left:0;width:100%;height:112%}
  .pruefling{height:min(44svh,100vw)}
  .pruefling .tl{height:92%}
  .wahl{margin:20px 0 22px;gap:8px}
- .wahl button{font-size:15px;padding:10px 6px;gap:8px}
- .wahl .tl{height:52px}
+ .wahl button{font-size:15px;gap:8px}.wahl span{padding:6px 9px}
+ .wahl .tl{height:76px}
  .urteil{min-height:3.5em;margin-bottom:16px}
  .bon dl{gap:14px 22px}
  .mix .w{grid-template-areas:"k" "t" "m" "b";grid-template-rows:none;padding-bottom:56px}

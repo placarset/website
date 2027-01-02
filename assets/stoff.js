@@ -14,8 +14,8 @@ const Stoff = (() => {
 
   /* ---- SVG zu Maske: Rot = Stofffarbe, Gruen = Naht/Umriss, Blau = dritte Farbe ---- */
   const masken = new Map();
-  const maske = (svg, rand, hoehe) => {
-    const sets = svg.outerHTML, key = sets + rand;
+  const maske = (svg, hoehe) => {
+    const key = svg.outerHTML;
     if (masken.has(key)) return masken.get(key);
     const vb = svg.viewBox.baseVal, b = vb.width * (1 + 2 * PAD), h = vb.height * (1 + 2 * PAD);
     const defs = new Set(), sammel = (s) => { for (const [, id] of s.matchAll(/href="#([\w-]+)"/g)) { const o = document.getElementById(id).outerHTML; if (!defs.has(o)) { defs.add(o); sammel(o); } } };
@@ -27,12 +27,6 @@ const Stoff = (() => {
     bild.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
     const p = bild.decode().then(() => {
       const c = Object.assign(document.createElement("canvas"), { width: W, height: H }), x = c.getContext("2d");
-      if (rand) {
-        const s = Object.assign(document.createElement("canvas"), { width: W, height: H }), y = s.getContext("2d");
-        y.drawImage(bild, 0, 0, W, H); y.globalCompositeOperation = "source-in"; y.fillStyle = "#0f0"; y.fillRect(0, 0, W, H);
-        const r = rand * H / h;
-        for (let i = 0; i < 28; i++) x.drawImage(s, Math.cos(i / 28 * TAU) * r, Math.sin(i / 28 * TAU) * r);
-      }
       x.drawImage(bild, 0, 0, W, H);
       return { c, vb: [vb.width, vb.height] };
     });
@@ -48,49 +42,25 @@ const Stoff = (() => {
     float steigung(float x, float s){ float q = x * uSig;
       return uFalte * pow(s, 1.25) * (3.85 * cos(q * 6.2 + 1.3 * sin(s * 2.1 + uPh) + uPh + uT * .55) + 3.38 * cos(q * 13. - uPh * 2. + s * 2.2 - uT * .4)); }`;
   const VS = `#version 300 es
-    in vec3 aP; in vec2 aL; in vec2 aG; uniform vec2 uGr, uHaken, uVersatz; ${FALTE}
+    in vec3 aP; in vec2 aL; in vec2 aG; uniform vec2 uGr, uHaken; ${FALTE}
     out vec2 vL; out float vG, vC;
-    void main(){ float z = aP.z + falte(aL.x, aL.y) * 16. * aG.y, f = 1500. / (1500. - z);
-      vec2 p = uHaken + uVersatz + vec2(aP.x, aP.y - falte(aL.x, aL.y) * 5.) * f;
+    void main(){ float z = aP.z + falte(aL.x, aL.y) * 22. * aG.y, f = 1500. / (1500. - z);
+      vec2 p = uHaken + vec2(aP.x, aP.y - falte(aL.x, aL.y) * 9.) * f;
       vL = aL; vG = aG.x; vC = aG.y;
       gl_Position = vec4(p.x / uGr.x * 2. - 1., 1. - p.y / uGr.y * 2., 0., 1.); }`;
   const FS = `#version 300 es
     precision highp float; in vec2 vL; in float vG, vC; out vec4 o; ${FALTE}
-    uniform sampler2D uA, uB; uniform vec2 uMA, uMB; uniform vec3 uF, uC, uD; uniform float uWeich, uScan, uOben;
-    vec4 lies(sampler2D t, vec2 m, bool r){ vec2 u = vec2(.5 + (r ? -vL.x : vL.x) * .5 * m.x, vL.y * m.y * (1. - uOben) + uOben);
-      if (u.x < 0. || u.x > 1. || u.y < 0. || u.y > 1.) return vec4(0.);
-      if (uWeich > 0.) { float lo = max(0., log2(float(textureSize(t, 0).y)) - 5.6); vec4 s = vec4(0.); for (int i = 0; i < 8; i++) { float w = float(i) * .785; s += textureLod(t, u + vec2(cos(w), sin(w) * .6) * .02, lo); } vec2 k = smoothstep(vec2(0.), vec2(.06, .05), min(u, 1. - u)); return s / 8. * k.x * max(k.y, step(u.y, .5)); }
-      return texture(t, u); }
-    void main(){ bool r = vC < 0.; vec4 m = r ? lies(uB, uMB, true) : lies(uA, uMA, false);
-      if (uWeich > 0.) { o = vec4(.14, .02, .07, 1.) * m.a * uWeich; return; }
+    uniform sampler2D uA, uB; uniform vec2 uMA, uMB; uniform vec3 uFA, uCA, uFB, uCB, uD; uniform float uScan, uOben;
+    vec4 lies(sampler2D t, vec2 m, float x){ vec2 u = vec2(.5 + x * .5 * m.x, vL.y * m.y * (1. - uOben) + uOben);
+      return u.x < 0. || u.x > 1. || u.y > 1. ? vec4(0.) : texture(t, u); }
+    void main(){ bool r = vC < 0.; vec4 m = r ? lies(uB, uMB, -vL.x) : lies(uA, uMA, vL.x);
       if (m.a < .004) discard;
-      float d = (-steigung(vL.x, vL.y) * .1 + vG) * (r ? -1. : 1.);
-      d = clamp(d, -1., 1.);
-      vec3 c = m.r * uF + m.g * uC + m.b * uD;
-      float lum = dot(uF, vec3(.3, .6, .1));
-      vec3 hell = c + (vec3(1., .86, .88) * m.a - c) * mix(.2, .5, lum), dunkel = c * mix(.5, .74, lum);
-      c = d > 0. ? mix(c, hell, d) : mix(c, dunkel, -d);
+      vec3 F = r ? uFB : uFA, C = r ? uCB : uCA;
+      float d = clamp((-steigung(vL.x, vL.y) * .125 + vG) * (r ? -1. : 1.), -1., 1.), lum = dot(F, vec3(.3, .6, .1));
+      vec3 c = m.r * F + m.g * C + m.b * uD;
+      c = d > 0. ? mix(c, c + (vec3(1., .86, .88) * m.a - c) * mix(.24, .55, lum), d) : mix(c, c * mix(.45, .74, lum), -d);
       float b = exp(-pow((vL.y - uScan) * 16., 2.)), k = exp(-pow((vL.y - uScan) * 70., 2.));
-      c = mix(c, vec3(.97, .95, .93) * m.a, b * .28 + k * .6);
-      o = vec4(c, m.a); }`;
-  const VW = `#version 300 es
-    void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
-  /* Vorhaenge: Jede neue Farbe wird als Stoffbahn an der Stange hereingezogen */
-  const FW = `#version 300 es
-    precision highp float; out vec4 o; uniform vec2 uGr; uniform float uPx, uT, uStange, uV, uNurStange; uniform float uX[5]; uniform vec3 uFa[5], uSt[5];
-    void main(){ vec2 p = vec2(gl_FragCoord.x, uGr.y * uPx - gl_FragCoord.y) / uPx; vec3 c = uFa[0], st = uSt[0];
-      float s = clamp((p.y - uStange) / (uGr.y - uStange), 0., 1.);
-      for (int i = 1; i < 5; i++) {
-        float fi = float(i), nah = smoothstep(0., 260., uX[i]) * smoothstep(0., 260., uGr.x - uX[i]);
-        float e = uX[i] + nah * s * s * (uV * 90. + 16. * sin(s * 3.2 - uT * .9 + fi) + 7. * sin(s * 9. + uT * 1.3));
-        float t = p.x - e, a = smoothstep(-.7, .7, t);
-        c *= 1. - .2 * exp(min(t, 0.) / 26.) * (1. - a) * s * nah;
-        float tief = max(t, 0.), stark = exp(-tief / 300.) * nah * smoothstep(0., .05, s);
-        float w = tief / (30. + 46. * s + tief * .09), d = cos(w * 6.283 / 1.35 + .5 * sin(s * 3. + fi)) ;
-        vec3 f = d > 0. ? mix(uFa[i], min(uFa[i] * 1.12 + vec3(.09, .05, .06), 1.), d * stark) : mix(uFa[i], uFa[i] * .8, -d * stark);
-        c = mix(c, f, a); st = mix(st, uSt[i], smoothstep(-.7, .7, p.x - uX[i])); }
-      if (uNurStange > .5) { o = vec4(st, 1.); return; }
-      o = vec4(c, 1.); }`;
+      o = vec4(mix(c, vec3(.97, .95, .93) * m.a, b * .28 + k * .6), m.a); }`;
 
   const programm = (gl, v, f) => {
     const p = gl.createProgram();
@@ -102,76 +72,58 @@ const Stoff = (() => {
     return { p, u };
   };
 
-  /* ---- Ein Teil am Haken ---- */
-  const ALT = 48; // Gedaechtnis fuer den Saum: so viele Schritte zurueck
+  /* ---- Ein Teil am Haken ----
+     Es hat beliebig viele Seiten. Jede halbe Drehung zeigt die naechste, vor und zurueck. */
+  const ALT = 48, SPAET = 34; // so viele Schritte haengt der Saum hinterher
   class Teil {
     constructor(el, buehne, i) {
-      Object.assign(this, { weg: true, el, b: buehne, i, ph: i * 1.7 + 0.6, x: 0, tx: 0, vx: 0, w: 0, om: 0, g: 0, go: 0, tg: 0, l: 0, lv: 0, grund: 0, falte: 0, scan: -1, sig: 1, wach: 0, seiten: [null, null], hx: 0, hy: 0, br: 1, ho: 1 });
+      Object.assign(this, { weg: true, el, b: buehne, ph: i * 1.7 + 0.6, x: 0, tx: 0, vx: 0, w: 0, om: 0, g: 0, go: 0, tg: 0, l: 0, lv: 0, grund: 0, falte: 0, scan: -1, wach: 0, hx: 0, hy: 0, br: 1, ho: 1, skal: 1, seiten: [], ende: 0 });
       this.hw = new Float32Array(ALT); this.hg = new Float32Array(ALT); this.hp = 0;
-      this.u = new Float32Array(N * 3); this.v = new Float32Array(N * 3);
+      this.u = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.basis = new Float32Array(N * 2);
       this.pos = new Float32Array(N * 3); this.licht = new Float32Array(N * 2); this.ruhe = new Float32Array(N * 2);
-      this.rand = +el.dataset.rand || 0;
-      this.schatten = el.dataset.schatten === undefined ? 0.2 : +el.dataset.schatten;
-      this.eltern = null;
-      el.addEventListener("pointerdown", (e) => this.greif(e));
-      el.addEventListener("pointermove", (e) => this.streif(e));
-      const los = () => { this.zug = null; el.classList.remove("zu"); };
-      ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => el.addEventListener(n, los));
+      const P = (e) => this.punkt(e), los = () => { this.zug = null; el.classList.remove("zu"); };
+      el.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button) return; if (this.greif(P(e))) el.setPointerCapture(e.pointerId); });
+      el.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") this.streif(e, P(e)); });
+      ["pointerup", "lostpointercapture"].forEach((n) => el.addEventListener(n, los));
+      /* Finger: zieht am Stoff, waehrend die Seite ganz normal weiterscrollt */
+      el.addEventListener("touchstart", (e) => this.greif(P(e.touches[0])), { passive: true });
+      el.addEventListener("touchmove", (e) => { if (this.zug) [this.zug.x, this.zug.y] = P(e.touches[0]); }, { passive: true });
+      ["touchend", "touchcancel"].forEach((n) => el.addEventListener(n, los, { passive: true }));
     }
     mess() {
-      const s = this.el.querySelector("svg"), r = s.getBoundingClientRect(), o = this.b.ursprung();
-      this.px = r.left + r.width / 2 - o[0]; this.py = r.top - o[1]; this.br = r.width; this.ho = r.height;
-      if (this.haelt) { const q = this.eltern; this.ax = clamp((this.px - q.px) / (q.br / 2), 0.9); this.ay = clamp((this.py - q.py) / q.ho, 0, 1); }
-      const st = getComputedStyle(s), f = (n, d) => farbe(st.getPropertyValue(n) || d);
-      this.fa = s.classList.contains("tl") || s.classList.contains("tag") ? f("--f", st.color) : farbe(st.color);
-      this.fc = f("--c", "#F7F2EE"); this.fd = f("--d", "#F7F2EE");
+      const s = this.el.querySelector("svg"); if (!s) return;
+      const r = s.getBoundingClientRect(), o = this.b.cv.getBoundingClientRect();
+      this.px = r.left + r.width / 2 - o.left; this.py = r.top - o.top; this.br = r.width; this.ho = r.height;
     }
-    /* Seite fuellen: 0 = vorn, 1 = hinten. Hinten sieht man erst, wenn sich das Teil dreht. */
-    async seite(svg, hoehe) {
-      const m = await maske(svg, this.rand, hoehe), t = this.b.textur(m);
-      return { t, vb: m.vb, rel: hoehe / (this.el.offsetHeight || 1) };
+    /* Seite k vorbereiten: svg = Form, rel = Hoehe im Verhaeltnis zum Teil */
+    async seite(k, svg, rel) { return (this.seiten[k] = await this.bauen(svg, rel)); }
+    async bauen(svg, rel = this.ho / (this.el.offsetHeight || this.ho)) {
+      const m = await maske(svg, rel * (this.el.offsetHeight || this.ho)), st = getComputedStyle(svg.isConnected ? svg : this.el.querySelector("svg")), f = (n, d) => farbe(st.getPropertyValue(n) || d);
+      const eigen = svg.classList.contains("tl") || svg.classList.contains("tag");
+      return this.passt({ t: this.b.textur(m), vb: m.vb, rel, fa: eigen ? f("--f", st.color) : farbe(st.color), fc: f("--c", "#F7F2EE") });
     }
-    async bereit() { if (!this.br || this.da) return; this.seiten[0] = this.passt(await this.seite(this.el.querySelector("svg"), this.ho)); this.da = true; }
-    /* Einmal um den Haken drehen, auf der Rueckseite haengt das neue Teil */
-    async dreh(svg, rel) {
-      const s = this.passt(await this.seite(svg, rel * this.el.offsetHeight));
-      if (this.laeuft) { this.naechste = s; return; }
-      this.start(s);
-    }
-    passt(s) { s.bh = Math.min(s.rel * this.el.offsetHeight, Math.min(innerWidth * 0.88, this.b.wirt.clientWidth * 0.92) * s.vb[1] / s.vb[0]); s.bb = s.bh * s.vb[0] / s.vb[1]; return s; }
-    start(s) { this.seiten[1] = s; this.laeuft = true; this.tg = Math.PI; this.wach = 1; return s; }
-    wende() {
-      for (let i = 0; i < ALT; i++) this.hg[i] -= Math.PI;
-      this.g -= Math.PI; this.tg = 0; this.sig *= -1; this.laeuft = false;
-      const a = this.seiten; a[0] = a[1];
-      for (let k = 0; k < 3; k++) for (let j = 0; j <= ZE; j++) for (let i = 0; i < (SP + 1) / 2 | 0; i++) for (const f of [this.u, this.v]) {
-        const p = (j * (SP + 1) + i) * 3 + k, q = (j * (SP + 1) + SP - i) * 3 + k, t = f[p]; f[p] = f[q]; f[q] = t;
-      }
-      if (this.naechste) { const s = this.naechste; this.naechste = null; this.start(s); }
-    }
+    passt(s) { s.bh = Math.min(s.rel * (this.maxb ? this.ho : this.el.offsetHeight || this.ho), (this.maxb || Math.min(innerWidth * 0.88, this.el.parentElement.clientWidth * 0.92)) * s.vb[1] / s.vb[0]); s.bb = s.bh * s.vb[0] / s.vb[1]; return s; }
+    async bereit() { if (!this.br || this.da) return; const s = this.el.querySelector("svg"); if (s) await this.seite(0, s); this.da = true; }
+    /* Weiterdrehen: auf der Rueckseite haengt das neue Teil */
+    dreh(seite) { this.ende++; this.seiten[this.ende] = seite; this.tg = this.ende * Math.PI; }
     punkt(e) { const r = this.b.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
     nah(x, y) {
       let m = 1e9, k = -1;
       for (let i = 0; i < N; i++) { const dx = this.hx + this.pos[i * 3] - x, dy = this.hy + this.pos[i * 3 + 1] - y, d = dx * dx + dy * dy; if (d < m) { m = d; k = i; } }
       return [k, Math.sqrt(m)];
     }
-    greif(e) {
-      if (!this.da || e.button) return;
-      const [x, y] = this.punkt(e), [k, d] = this.nah(x, y);
-      if (d > 60) return;
-      this.zug = { k: Math.max(k, (SP + 1) * 3), x, y, x0: x, y0: y }; this.el.classList.add("zu"); this.wach = 1;
-      try { this.el.setPointerCapture(e.pointerId); } catch { /* egal */ }
+    greif([x, y]) {
+      if (!this.da) return false;
+      const [k, d] = this.nah(x, y); if (d > 70) return false;
+      this.zug = { k: Math.max(k, (SP + 1) * 4), x, y, x0: x }; this.el.classList.add("zu"); this.wach = 1; return true;
     }
-    streif(e) {
+    streif(e, [x, y]) {
       if (!this.da) return;
-      const [x, y] = this.punkt(e);
       if (this.zug) { this.zug.x = x; this.zug.y = y; return; }
-      if (e.pointerType !== "mouse") return;
       const dx = clamp(e.movementX || 0, 50), dy = clamp(e.movementY || 0, 50), [k, d] = this.nah(x, y);
       if (d > 50) return;
-      this.stoss(k, dx * 9, dy * 7, -Math.hypot(dx, dy) * 12, 0.2);
-      this.om = clamp(this.om - dx * 0.005, 2.4); this.go = clamp(this.go + dx * 0.012 * (1 - 2 * (this.px > x)), 3);
-      this.wach = 1;
+      this.stoss(k, dx * 13, dy * 10, -Math.hypot(dx, dy) * 18, 0.2);
+      this.om = clamp(this.om - dx * 0.006, 2.6); this.go = clamp(this.go + dx * 0.014 * (this.px > x ? -1 : 1), 3.4); this.wach = 1;
     }
     stoss(k, x, y, z, r) {
       const ci = k % (SP + 1), cj = k / (SP + 1) | 0;
@@ -180,21 +132,19 @@ const Stoff = (() => {
         this.v[p] += x * w; this.v[p + 1] += y * w; this.v[p + 2] += z * w;
       }
     }
-    schritt(dt, t, vq, vy) {
+    schritt(dt, t, vy) {
       this.vx += (62 * (this.tx - this.x) - 12.5 * this.vx) * dt; this.x += this.vx * dt;
-      const v = this.vx + vq + (this.ev || 0), zug = this.zug;
-      let ziel = clamp(v * 0.00021, 0.4) + 0.011 * Math.sin(t * 0.7 + this.ph) * this.falte, k = 24, d = 1.7;
+      const v = this.vx, zug = this.zug;
+      let ziel = clamp(v * 0.00021, 0.4) + clamp(vy * 0.00003, 0.1) * Math.sin(this.ph * 5) + 0.014 * Math.sin(t * 0.7 + this.ph) * this.falte, k = 22, d = 1.5;
       if (zug) {
         const r0 = Math.atan2(this.ruhe[zug.k * 2], this.ruhe[zug.k * 2 + 1]), r1 = Math.atan2(zug.x - this.hx, Math.max(40, zug.y - this.hy));
-        ziel = clamp(r0 - r1, 0.9) * 0.8; k = 90; d = 13;
+        ziel = clamp(r0 - r1, 1.1) * 0.85; k = 110; d = 13;
       }
       this.om += (k * (ziel - this.w) - d * this.om) * dt; this.w += this.om * dt;
-      const gz = this.tg + this.grund + clamp(v * 0.00028, 0.75) + 0.07 * Math.sin(t * 0.43 + this.ph * 2) * this.falte + (zug ? clamp((zug.x - zug.x0) * 0.002, 0.5) : 0);
-      const [gk, gd] = this.laeuft || Math.abs(gz - this.g) > 1 ? [34, 6.6] : [15, 2.9];
-      this.go += (gk * (gz - this.g) - gd * this.go) * dt; this.g += this.go * dt;
-      this.lv += (-120 * (this.l - clamp(vy * 0.0001, 0.055)) - 8 * this.lv) * dt; this.l += this.lv * dt;
+      const gz = this.tg + this.grund + clamp(v * 0.00028, 0.75) + clamp(vy * 0.00016, 0.5) + 0.09 * Math.sin(t * 0.43 + this.ph * 2) * this.falte + (zug ? clamp((zug.x - zug.x0) * 0.004, 0.8) : 0), weit = Math.abs(gz - this.g) > 1 || this.hart;
+      this.go += ((weit ? 40 : 17) * (gz - this.g) - (weit ? 7.6 : 3) * this.go) * dt; this.g += this.go * dt;
+      this.lv += (-120 * (this.l - clamp(vy * 0.00012, 0.07)) - 8 * this.lv) * dt; this.l += this.lv * dt;
       this.hp = (this.hp + 1) % ALT; this.hw[this.hp] = this.w; this.hg[this.hp] = this.g;
-      if (this.laeuft) { const alt = this.hg[(this.hp + ALT - 26) % ALT]; if (alt > 1.9 && this.g > 1.9) this.wende(); }
       this.falte += (1 - this.falte) * dt * 1.1;
       if (this.wach || zug) this.membran(dt, zug);
     }
@@ -202,17 +152,17 @@ const Stoff = (() => {
     membran(dt, zug) {
       const { u, v } = this, Z = (SP + 1) * 3; let e = 0;
       if (zug) {
-        const gr = this.ho * 0.34, bx = this.basis[zug.k * 2], by = this.basis[zug.k * 2 + 1];
+        const gr = this.ho * 0.5, bx = this.basis[zug.k * 2], by = this.basis[zug.k * 2 + 1];
         let dx = zug.x - this.hx - bx, dy = zug.y - this.hy - by; const l = Math.hypot(dx, dy), f = l > 0 ? gr * Math.tanh(l / gr) / l : 0; dx *= f; dy *= f;
         const ci = zug.k % (SP + 1), cj = zug.k / (SP + 1) | 0;
         for (let j = 2; j <= ZE; j++) for (let i = 0; i <= SP; i++) {
-          const a = (i - ci) / SP * this.br / this.ho, b = (j - cj) / ZE, w = Math.exp(-(a * a + b * b) / 0.035) * Math.min(1, j / 8), p = (j * (SP + 1) + i) * 3;
-          v[p] += (dx * w - u[p]) * 900 * w * dt; v[p + 1] += (dy * w - u[p + 1]) * 900 * w * dt; v[p + 2] += (l * 0.3 * w - u[p + 2]) * 500 * w * dt;
+          const a = (i - ci) / SP * this.br / this.ho, b = (j - cj) / ZE, w = Math.exp(-(a * a + b * b) / 0.05) * Math.min(1, j / 8), p = (j * (SP + 1) + i) * 3;
+          v[p] += (dx * w - u[p]) * 900 * w * dt; v[p + 1] += (dy * w - u[p + 1]) * 900 * w * dt; v[p + 2] += (l * 0.45 * w - u[p + 2]) * 500 * w * dt;
           if (w > 0.05) { const q = 1 - 24 * w * dt; v[p] *= q; v[p + 1] *= q; v[p + 2] *= q; }
         }
       }
       for (let j = 1; j <= ZE; j++) {
-        const s = j / ZE, K = 46 + 900 * (1 - s) ** 5, D = Math.max(0, 1 - (4.2 + 8 * (1 - s)) * dt);
+        const s = j / ZE, K = 36 + 800 * (1 - s) ** 5, D = Math.max(0, 1 - (3.4 + 8 * (1 - s)) * dt);
         for (let i = 0; i <= SP; i++) for (let k = 0; k < 3; k++) {
           const p = (j * (SP + 1) + i) * 3 + k, c = u[p];
           const n = (i ? u[p - 3] : c) + (i < SP ? u[p + 3] : c) + u[p - Z] + (j < ZE ? u[p + Z] : c) - 4 * c;
@@ -223,15 +173,18 @@ const Stoff = (() => {
       if (!zug && e < N * 0.15) { this.wach = 0; u.fill(0); v.fill(0); }
     }
     /* Netz aus Verlauf und Membran aufbauen */
-    netz(cam) {
-      const { pos, licht, ruhe, u, br, ho } = this; this.basis ||= new Float32Array(N * 2);
-      if (this.haelt) { const q = this.eltern, i = Math.round((this.ax + 1) / 2 * SP), j = Math.round(this.ay * ZE), p = (j * (SP + 1) + i) * 3; const nx = q.hx + q.pos[p]; this.hx = nx; this.hy = q.hy + q.pos[p + 1]; }
-      else { this.hx = this.px + this.x + cam; this.hy = this.py; }
-      const s0 = this.seiten[0], s1 = this.laeuft ? this.seiten[1] : s0;
-      const bb = Math.max(s0.bb, s1.bb) * (1 + 2 * PAD), hh = Math.max(s0.bh, s1.bh) * (1 + PAD); this.kb = bb; this.kh = hh;
+    netz() {
+      const { pos, licht, ruhe, u } = this, D = SPAET;
+      if (this.an) { const q = this.an, p = (Math.round(this.ay * ZE) * (SP + 1) + Math.round((this.ax + 1) / 2 * SP)) * 3; this.hx = q.hx + q.pos[p]; this.hy = q.hy + q.pos[p + 1]; }
+      else { this.hx = this.px + this.x; this.hy = this.py; }
+      let bb = 0, hh = 0; for (const s of this.seiten) if (s) { bb = Math.max(bb, s.bb); hh = Math.max(hh, s.bh); }
+      bb *= (1 + 2 * PAD); hh *= (1 + PAD); this.kb = bb; this.kh = hh; bb *= this.skal; hh *= this.skal;
+      /* welche zwei Seiten sind gerade zu sehen */
+      let lo = 1e9; for (let i = 0; i <= D; i++) lo = Math.min(lo, this.hg[(this.hp + ALT - i) % ALT]);
+      this.k = Math.round(lo / Math.PI);
       let cx = 0, cy = 0; const dy = hh / ZE;
       for (let j = 0; j <= ZE; j++) {
-        const s = j / ZE, q = (this.hp + ALT - Math.min(ALT - 1, Math.round(26 * s ** 1.3))) % ALT, w = this.hw[q], g = this.hg[q], c = Math.cos(w), n = Math.sin(w), cg = Math.cos(g), sg = Math.sin(g), st = 1 + this.l * s;
+        const s = j / ZE, q = (this.hp + ALT - Math.round(D * s ** 1.25)) % ALT, w = this.hw[q], g = this.hg[q], c = Math.cos(w), n = Math.sin(w), cg = Math.cos(g), sg = Math.sin(g), st = 1 + this.l * s;
         if (j) { cx -= n * dy * st; cy += c * dy * st; }
         for (let i = 0; i <= SP; i++) {
           const r = j * (SP + 1) + i, p = r * 3, nx = i / SP * 2 - 1, X = nx * bb / 2;
@@ -252,11 +205,11 @@ const Stoff = (() => {
   /* ---- Eine Leinwand mit mehreren Teilen ---- */
   class Buehne {
     constructor(wirt, opt = {}) {
-      this.wirt = wirt; this.opt = opt;
+      this.wirt = wirt; this.opt = opt; this.grundfarbe = opt.grund || [0, 0, 0, 0];
       const cv = this.cv = document.createElement("canvas"); cv.className = "stoff"; cv.setAttribute("aria-hidden", "true");
-      const gl = this.gl = cv.getContext("webgl2", { alpha: !opt.bahnen, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+      const gl = this.gl = cv.getContext("webgl2", { alpha: !opt.grund, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
       if (!gl) throw new Error("kein WebGL");
-      this.pr = programm(gl, VS, FS); if (opt.bahnen) this.wand = programm(gl, VW, FW);
+      this.pr = programm(gl, VS, FS);
       this.ix = gl.createBuffer(); const ix = new Uint16Array(SP * ZE * 6); let k = 0;
       for (let j = 0; j < ZE; j++) for (let i = 0; i < SP; i++) { const a = j * (SP + 1) + i, b = a + 1, c = a + SP + 1, d = c + 1; ix.set([a, c, b, b, c, d], k); k += 6; }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ix); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
@@ -266,13 +219,11 @@ const Stoff = (() => {
       [[this.bp, 0, 3], [this.bg, 2, 2]].forEach(([b, i, n]) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, N * n * 4, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       this.aniso = gl.getExtension("EXT_texture_filter_anisotropic"); this.texe = new Map();
-      wirt.prepend(cv); this.cam = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.sicht = false; this.teile = []; this.rest = 0;
+      wirt.prepend(cv); this.dpr = Math.min(devicePixelRatio || 1, 2); this.sicht = false; this.teile = []; this.rest = 0;
       cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.tot = true; cv.remove(); this.teile.forEach((h) => h.el.classList.remove("live")); opt.aus?.(); });
       this.teile = [...wirt.querySelectorAll("[data-hang]")].map((el, i) => new Teil(el, this, i));
-      this.teile.forEach((h) => { const e = h.el.dataset.haelt; if (e) { h.haelt = true; h.eltern = this.teile.find((q) => q.el.matches(e)); } });
-      new IntersectionObserver(([e]) => { this.sicht = e.isIntersecting; }, { rootMargin: "12% 0px" }).observe(opt.huelle || wirt);
+      new IntersectionObserver(([e]) => { this.sicht = e.isIntersecting; }, { rootMargin: "12% 0px" }).observe(wirt);
     }
-    ursprung() { return [(this.opt.rahmen || this.cv).getBoundingClientRect().left, this.cv.getBoundingClientRect().top]; }
     textur({ c }) {
       const gl = this.gl; if (this.texe.has(c)) return this.texe.get(c);
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -284,48 +235,36 @@ const Stoff = (() => {
     }
     mess() {
       const r = this.cv.getBoundingClientRect(); this.W = r.width; this.H = r.height;
-      this.teile.forEach((h) => h.mess()); this.teile.forEach((h) => h.seiten.forEach((s) => s && h.passt(s)));
+      this.teile.forEach((h) => h.mess()); this.opt.mess?.(this); this.teile.forEach((h) => h.seiten.forEach((s) => s && h.passt(s)));
       if (this.geladen) this.teile.forEach((h) => h.bereit());
       this.groesse();
     }
     groesse() { const w = Math.round(this.W * this.dpr), h = Math.round(this.H * this.dpr); if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } }
     async lade() { for (const h of this.teile) { await h.bereit(); await new Promise((r) => setTimeout(r, 0)); } }
-    /* dt in s, vq = Fahrt entlang der Stange, vy = Scrolltempo */
-    bild(dt, t, vq, vy) {
+    bild(dt, t, vy) {
       if (!this.sicht || this.tot) return;
       this.rest = Math.min(this.rest + dt, 0.05); const n = Math.floor(this.rest * 120); this.rest -= n / 120;
-      const gl = this.gl, W = this.W, H = this.H, d = this.dpr;
-      gl.viewport(0, 0, this.cv.width, this.cv.height);
-      if (this.wand) this.bahnen(t, 0); else { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
-      const { p, u } = this.pr; gl.useProgram(p); gl.uniform2f(u.uGr, W, H); gl.uniform1f(u.uT, t); gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1);
+      const gl = this.gl, W = this.W, { p, u } = this.pr;
+      gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clearColor(...this.grundfarbe); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(p); gl.uniform2f(u.uGr, W, this.H); gl.uniform1f(u.uT, t); gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1); gl.uniform3f(u.uD, 0.969, 0.949, 0.933); gl.uniform1f(u.uOben, PAD / (1 + 2 * PAD));
       for (const h of this.teile) {
-        if (!h.da || !h.br) continue;
-        const mx = h.haelt ? h.eltern.hx : h.px + h.x + this.cam, weit = h.br * 0.75 + 60;
-        if (((mx < -weit || mx > W + weit) && Math.abs(h.x - h.tx) < 1) || (h.haelt && h.eltern.weg)) { h.weg = true; continue; }
-        if (h.haelt) { const nx = h.hx; h.ev = h.alt === undefined || h.weg ? 0 : clamp((nx - h.alt) / Math.max(dt, 0.004), 1600) * 0.5; h.alt = nx; }
-        if (this.opt.bahnen && !h.haelt) h.grund = clamp((mx - W / 2) / W * 1.15, 0.72) * (h.el.dataset.gier || 1);
+        if (!h.da || !h.br || h.halt) continue;
+        if (h.skal < 0.02 || (!h.an && Math.abs(h.px + h.x - W / 2) > W / 2 + h.br && Math.abs(h.x - h.tx) < 1)) { h.weg = true; continue; }
         h.weg = false;
-        for (let i = 0; i < n; i++) h.schritt(1 / 120, t, h.haelt ? 0 : vq, vy);
-        h.netz(this.cam);
+        for (let i = 0; i < n; i++) h.schritt(1 / 120, t, vy);
+        h.netz();
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bp); gl.bufferData(gl.ARRAY_BUFFER, h.pos, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bg); gl.bufferData(gl.ARRAY_BUFFER, h.licht, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
-        const A = h.seiten[0], B = h.laeuft ? h.seiten[1] : A;
+        const S = (k) => h.seiten[k] || h.seiten[clamp(k, 0, h.seiten.length - 1)], a = S(h.k), b = S(h.k + 1), gerade = h.k % 2 === 0, A = gerade ? a : b, B = gerade ? b : a;
+        if (!A || !B) continue;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.t);
         const mass = (s) => [h.kb / (s.bb * (1 + 2 * PAD)), h.kh / (s.bh * (1 + PAD))];
-        gl.uniform2fv(u.uMA, mass(A)); gl.uniform2fv(u.uMB, mass(B)); gl.uniform1f(u.uOben, PAD / (1 + 2 * PAD));
-        gl.uniform2f(u.uHaken, h.hx, h.hy); gl.uniform1f(u.uPh, h.ph); gl.uniform1f(u.uSig, h.sig); gl.uniform1f(u.uScan, h.scan);
-        gl.uniform1f(u.uFalte, h.falte * (0.62 + Math.min(Math.abs(h.om) * 0.35 + Math.abs(h.go) * 0.12 + Math.abs(vy) * 0.00012, 0.7)));
-        gl.uniform3fv(u.uF, h.fa); gl.uniform3fv(u.uC, h.fc); gl.uniform3fv(u.uD, h.fd);
-        if (h.schatten) { gl.uniform1f(u.uWeich, h.schatten * h.falte); gl.uniform2f(u.uVersatz, h.ho * 0.035, h.ho * 0.03); gl.drawElements(gl.TRIANGLES, SP * ZE * 6, gl.UNSIGNED_SHORT, 0); }
-        gl.uniform1f(u.uWeich, 0); gl.uniform2f(u.uVersatz, 0, 0); gl.drawElements(gl.TRIANGLES, SP * ZE * 6, gl.UNSIGNED_SHORT, 0);
+        gl.uniform2fv(u.uMA, mass(A)); gl.uniform2fv(u.uMB, mass(B)); gl.uniform3fv(u.uFA, A.fa); gl.uniform3fv(u.uCA, A.fc); gl.uniform3fv(u.uFB, B.fa); gl.uniform3fv(u.uCB, B.fc);
+        gl.uniform2f(u.uHaken, h.hx, h.hy); gl.uniform1f(u.uPh, h.ph); gl.uniform1f(u.uSig, 1); gl.uniform1f(u.uScan, h.scan);
+        gl.uniform1f(u.uFalte, h.falte * (0.7 + Math.min(Math.abs(h.om) * 0.4 + Math.abs(h.go) * 0.14 + Math.abs(vy) * 0.00022, 0.9)));
+        gl.drawElements(gl.TRIANGLES, SP * ZE * 6, gl.UNSIGNED_SHORT, 0);
         if (!h.live) { h.live = true; h.el.classList.add("live"); }
       }
-      if (this.wand) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.round((H - this.opt.bahnen.stange - 12) * d), this.cv.width, Math.round(12 * d)); this.bahnen(t, 1); gl.disable(gl.SCISSOR_TEST); }
-    }
-    bahnen(t, nur) {
-      const gl = this.gl, { p, u } = this.wand, b = this.opt.bahnen; gl.useProgram(p);
-      gl.uniform2f(u.uGr, this.W, this.H); gl.uniform1f(u.uPx, this.dpr); gl.uniform1f(u.uT, t); gl.uniform1f(u.uStange, b.stange); gl.uniform1f(u.uV, clamp(-(this.zieh || 0) * 0.0006, 1)); gl.uniform1f(u.uNurStange, nur);
-      gl.uniform1fv(u.uX, b.x.map((x) => x + this.cam)); gl.uniform3fv(u.uFa, b.farben); gl.uniform3fv(u.uSt, b.stangen); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
   }
   return { Buehne, clamp, farbe };
