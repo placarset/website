@@ -93,8 +93,18 @@ h2{font-size:clamp(40px,6.4vw,80px);margin-bottom:24px}
 .btn.rosa{background:var(--pk);color:var(--bx)}
 .zeig{transition:opacity .6s var(--e),transform .6s var(--e)}
 .wartet{opacity:0;transform:translateY(18px)}
-.pruefling,.mset,.jtrag{transition:opacity .26s var(--e),transform .32s var(--e)}
-.weg{opacity:0;transform:translateY(10px) scale(.985);transition-duration:.16s}
+/* Ein Teil wird von oben nach unten zum naechsten: .lage liegt je einmal alt und neu uebereinander */
+.pruefling,.jtrag{position:relative}
+.lage{position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
+.haengt{transform-origin:50% 0}
+
+/* Knoepfe: die Farbe laeuft von der Stelle aus, an der man sie beruehrt (Idee: Fillable Button, paceui) */
+.start .btn,.start .pill,.start .wl button{position:relative;overflow:hidden;isolation:isolate;--fuell:var(--pk);--auf:var(--bx);transition:color .25s ease,transform .16s var(--e)}
+.start .btn::before,.start .pill::before,.start .wl button::before{content:"";position:absolute;z-index:-1;left:var(--x,50%);top:var(--y,50%);width:225%;aspect-ratio:1;border-radius:50%;background:var(--fuell);transform:translate(-50%,-50%) scale(0);transition:transform .45s var(--e)}
+.start .btn.hell{--fuell:var(--bx);--auf:var(--cr)}
+.start .btn.rosa{--fuell:var(--bb)}
+.start .voller{color:var(--auf);}
+.start .voller::before{transform:translate(-50%,-50%) scale(1)}
 
 /* Auftakt */
 .start .hero{background:var(--bb)}
@@ -104,8 +114,7 @@ h2{font-size:clamp(40px,6.4vw,80px);margin-bottom:24px}
 h1 .z{display:block;white-space:nowrap}
 .hero .lead{max-width:33ch;margin-bottom:32px}
 .hero .bild{display:flex;justify-content:center}
-.hero .an{height:min(calc(100svh - var(--k) - 80px),680px);max-width:100%;width:auto;transform-origin:50% 2%;animation:pendel 1.6s cubic-bezier(.3,.6,.4,1) both}
-@keyframes pendel{0%{transform:rotate(5deg)}35%{transform:rotate(-2.4deg)}65%{transform:rotate(1deg)}100%{transform:none}}
+.hero .an{height:min(calc(100svh - var(--k) - 80px),680px);max-width:100%;width:auto;}
 
 /* Voller Schrank */
 .voll{background:var(--cr);padding-top:clamp(64px,8vw,120px)!important;padding-bottom:clamp(64px,8vw,120px)!important}
@@ -113,8 +122,9 @@ h1 .z{display:block;white-space:nowrap}
 .reihe{display:flex;justify-content:center;align-items:flex-start;gap:clamp(10px,2vw,32px);max-width:1280px;box-sizing:border-box;margin:clamp(36px,5vw,64px) auto 0;padding:0 clamp(20px,4vw,40px)}
 .reihe .tl{flex:1 1 0;min-width:0;max-width:210px;height:auto}
 .reihe .r{--f:var(--pk);--c:var(--bx)}.reihe .b{--f:var(--bb);--c:var(--bx)}.reihe .g{--f:var(--bg);--c:var(--bx)}.reihe .x{--c:var(--pk);max-width:none;width:100%}
-.mit{position:relative;flex:1.35 1 0;max-width:290px}
-.tag{--f:var(--bx);--c:var(--cr);--d:var(--pk);position:absolute;left:60%;top:24%;width:32%;height:auto}
+.mit{position:relative;z-index:1;flex:1.35 1 0;max-width:290px}
+.tag{--f:var(--bx);--c:var(--cr);--d:var(--pk);position:absolute;left:60%;top:24%;width:32%;height:auto;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.tag.fest{cursor:grabbing}.zettel,.faden{transform-box:view-box;transform-origin:0 0}
 
 /* Check */
 .probe{background:var(--pk)}
@@ -122,14 +132,17 @@ h1 .z{display:block;white-space:nowrap}
 .probe .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"t b" "w b" "r b";grid-template-rows:auto auto 1fr;column-gap:clamp(32px,6vw,96px);padding-block:clamp(64px,8vw,120px)}
 .ptext{grid-area:t}.buehne{grid-area:b}.wahl{grid-area:w}.bon{grid-area:r}
 .buehne{display:grid;place-items:center}
-.pruefling{display:flex;justify-content:center;align-items:center;height:clamp(420px,46vw,620px);width:100%}
+.pruefling{height:clamp(420px,46vw,620px);width:100%}
 .pruefling svg{height:100%;width:auto;max-width:100%}
 .pruefling .tl{height:86%}
-.wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:32px 0 28px}
+.wahl{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:32px 0 28px}
 .wahl button{border:0;background:transparent;color:var(--bx);font:600 16px/1.2 "Familjen Grotesk",system-ui,sans-serif;padding:0 0 4px;cursor:pointer;display:grid;gap:10px;justify-items:center;align-content:space-between;transition:transform .16s var(--e)}
 .wahl .tl{height:104px;width:auto;max-width:100%}
-.wahl span{padding:8px 14px;border-radius:99px;transition:background-color .2s,color .2s}
-.wahl button[aria-pressed=true] span{background:var(--bx);color:var(--cr)}
+.wahl .tl{transform-origin:50% 0;transition:transform .5s cubic-bezier(.34,1.8,.5,1)}
+@media(hover:hover) and (pointer:fine){.wahl button:hover .tl{transform:rotate(-6deg)}}
+.wahl button span{position:relative;padding:8px 14px;border-radius:99px;transition:color .25s ease}
+.wahl button[aria-pressed=true] span{color:var(--cr)}
+.marke{position:absolute;left:0;top:0;border-radius:99px;background:var(--bx);opacity:0;transition:transform .42s cubic-bezier(.3,1.25,.5,1),width .42s var(--e),height .42s var(--e),opacity .15s}
 .bon dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
 .bon dl div{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:17px;font-weight:600}
 .bon dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
@@ -166,18 +179,13 @@ details:last-child{border-bottom:2px solid var(--bx)}
 summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0;font-size:clamp(20px,1.9vw,24px);font-weight:700;letter-spacing:-.02em;line-height:1.2}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:20px;height:20px;background:linear-gradient(var(--bx),var(--bx)) 50%/100% 3px no-repeat,linear-gradient(var(--bx),var(--bx)) 50%/3px 100% no-repeat;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-details[open] summary::after{transform:rotate(45deg)}
+details[open]:not(.zu) summary::after{transform:rotate(45deg)}
 details p{padding:0 40px 24px 0;max-width:56ch}
-@supports (interpolate-size:allow-keywords){
- .start{interpolate-size:allow-keywords}
- details::details-content{height:0;overflow:clip;transition:height .35s cubic-bezier(.2,.8,.2,1),content-visibility .35s allow-discrete}
- details[open]::details-content{height:auto}
-}
 
 /* Eintragen */
 .start .join{background:var(--bb);color:var(--bx);text-align:left}
 .start .join .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(32px,6vw,96px);align-items:center;padding-block:clamp(64px,8vw,120px)}
-.jtrag{display:flex;justify-content:center}.jtrag svg{height:clamp(380px,42vw,580px);width:auto}
+.jtrag{height:clamp(380px,42vw,580px)}.jtrag svg{height:100%;width:auto}
 .gr{font-size:clamp(34px,4.2vw,60px);font-weight:700;letter-spacing:-.035em;line-height:1;text-wrap:balance;margin-bottom:22px}
 .start .join .lead{max-width:44ch;margin-bottom:32px}
 .start .join .ok{color:var(--bx)}
@@ -198,13 +206,13 @@ details p{padding:0 40px 24px 0;max-width:56ch}
  .probe .w{grid-template-areas:"t" "b" "w" "r";grid-template-rows:none}
  .pruefling{height:min(86vw,420px);margin-top:28px}
  .wahl{margin:22px 0 24px}
- .wahl button{font-size:15px}.wahl .tl{height:68px}.wahl span{padding:7px 10px}
+ .wahl button{font-size:15px}.wahl .tl{height:68px}.wahl button span{padding:7px 10px}
  .mix .w{grid-template-areas:"t" "m" "k";grid-template-rows:none}
  .mset svg{height:min(128vw,560px)}
  .mknopf{justify-content:center}
  .fragen{padding-top:0}
  .start .join .w{gap:40px}
- .jtrag svg{height:min(92vw,440px)}
+ .jtrag{height:min(92vw,440px)}
 }
 @media(max-width:560px){
  .wl input[type=email]{flex:none;width:100%}
