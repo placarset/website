@@ -1,5 +1,5 @@
 // Placarset Warteliste. Keine Cookies, kein Tracking.
-// Formular-URL aus Brevo (Formular „Warteliste placarset.com“, Double-Opt-in). isAjax=1: Brevo antwortet mit JSON.
+// Nach dem Brevo-Setup hier die Formular-URL aus dem Brevo-Einbettungscode eintragen.
 const BREVO_ACTION = "https://77c96365.sibforms.com/serve/MUIFALl2K56a2HTQoRyiH4GrY1u8SnK76N87lBvOza73YhtcHSFo17f8DZrIMenr_D4E1SlheY17pwrujcWXVQic1aIXYxgNuimFRWnQxvTjtOL5zu4QqBwXE2aeAvh4fy4Q8ManqKkVhBGK4lMxTMV6Ez10M6JNEKLTvaYCQnH5lwMJv-61mfGMY2yfoZOhes3amjngOVn8uGIotQ==?isAjax=1";
 
 document.querySelectorAll("form.wl").forEach((f) => {
@@ -30,180 +30,157 @@ document.querySelectorAll("form.wl").forEach((f) => {
   });
 });
 
-/* ---------- Kleiderstange ----------
-   Jedes [data-hang] haengt als Pendel an der Stange. Ansagen (.cloth) biegen sich
-   zusaetzlich wie Stoff: Der Saum kommt spaeter an als der Buegel. */
+/* ---------- Startseite ----------
+   Normales Scrollen. Bewegung als Antwort: Knoepfe, Check, Outfits, Etikett zum Ziehen, Buegel zum Anstossen. */
 (() => {
-  const root = document.documentElement;
   if (!document.body.classList.contains("start")) return;
-  root.classList.add("js");
-  const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!ruhig) { root.classList.add("bewegt"); document.querySelector(".pin").removeAttribute("tabindex"); }
-  const clamp = (v, a) => Math.max(-a, Math.min(a, v));
-  const $ = (s, r = document) => r.querySelector(s);
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches, warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
 
-  const parse = (d) => d.split("M").slice(1).map((s) => {
-    const p = s.replace("Z", "").trim().split(" ").map((q) => q.split(",").map(Number)), out = [];
-    p.forEach((a, i) => {
-      const b = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 55) || 1;
-      for (let k = 0; k < n; k++) out.push(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
+  /* Einmal sanft einblenden, was beim Laden noch unter dem Bildschirm liegt */
+  if (!ruhig && "IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove("wartet"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    $$(".zeig").filter((e) => e.getBoundingClientRect().top > innerHeight).forEach((e) => { e.classList.add("wartet"); io.observe(e); });
+  }
+
+  /* Federn: laufen nur, solange sich etwas bewegt. f = { x, v, z(iel), k(raft), d(aempfung) } */
+  const wach = new Set(); let uhr = 0;
+  const takt = (t) => {
+    const dt = Math.min((t - uhr) / 1000 || .016, .032); uhr = t;
+    wach.forEach((w) => {
+      let still = true;
+      w.f.forEach((f) => { for (let i = 0; i < 4; i++) { f.v += ((f.z - f.x) * f.k - f.v * f.d) * dt / 4; f.x += f.v * dt / 4; } if (Math.abs(f.v) > .05 || Math.abs(f.z - f.x) > .02) still = false; });
+      if (still) { w.f.forEach((f) => { f.x = f.z; f.v = 0; }); wach.delete(w); }
+      w.mal();
     });
-    return out;
+    if (wach.size) requestAnimationFrame(takt);
+  };
+  const wecke = (w) => {
+    if (ruhig) { w.f.forEach((f) => { f.x = f.z; f.v = 0; }); w.mal(); return; }
+    if (!wach.size) { uhr = performance.now(); requestAnimationFrame(takt); } wach.add(w);
+  };
+
+  /* Haengendes Teil: schwingt am Haken, wenn man mit der Maus daran entlangstreift oder es antippt */
+  const MAX = 9, haenge = (el, k = 60) => {
+    const f = { x: 0, v: 0, z: 0, k, d: 3.2 }, w = { f: [f], mal: () => { el.style.transform = f.x ? `rotate(${f.x.toFixed(3)}deg)` : ""; } };
+    el.classList.add("haengt");
+    w.stoss = (v) => { const g = MAX * Math.sqrt(k); f.v = Math.max(-g, Math.min(g, f.v + v)); wecke(w); };
+    el.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.movementX) w.stoss(-Math.max(-14, Math.min(14, e.movementX)) * .9); });
+    el.addEventListener("click", (e) => { const r = el.getBoundingClientRect(); w.stoss(e.clientX < r.left + r.width / 2 ? -40 : 40); });
+    el.haenger = w; return w;
+  };
+  haenge($(".hero .an"), 34).stoss(-26);
+  haenge($(".jtrag .an"), 34); haenge($(".pruefling svg"));
+
+  /* Die Reihe im Schrank bekommt einmal einen Schubs, wenn sie auftaucht */
+  const reihe = $$(".reihe > svg, .mit").map((el) => haenge(el)), etikett = $(".tag");
+  const schubs = () => { reihe.forEach((w, i) => setTimeout(() => w.stoss(i % 2 ? 24 : -24), i * 55)); setTimeout(() => { zug.f[0].v += 260; wecke(zug); }, 350); };
+
+  /* Etikett: am Faden ziehen. Senkrechtes Wischen bleibt Scrollen (touch-action: pan-y). */
+  const faden = $(".faden", etikett), zettel = $(".zettel", etikett), am = $(".sw", etikett), pulli = reihe[2];
+  const zug = { f: [{ x: 0, v: 0, z: 0, k: 90, d: 4 }, { x: 0, v: 0, z: 0, k: 420, d: 13 }], mal: () => {
+    const [w, l] = zug.f; am.setAttribute("transform", `rotate(${w.x.toFixed(2)})`);
+    zettel.setAttribute("transform", `translate(0 ${l.x.toFixed(2)})`); faden.setAttribute("transform", `scale(1 ${Math.max(.2, 1 + l.x / 84).toFixed(3)})`);
+  } };
+  let griff = null;
+  etikett.addEventListener("pointerdown", (e) => {
+    if (griff || e.button) return; const r = etikett.getBoundingClientRect(), m = r.width / 140, x = (e.clientX - r.left) / m - 70, y = (e.clientY - r.top) / m;
+    griff = { id: e.pointerId, m, l: Math.hypot(x, y) - zug.f[1].x, w: Math.atan2(-x, y) * 57.3 - zug.f[0].x, r };
+    wach.delete(zug); etikett.setPointerCapture(e.pointerId); etikett.classList.add("fest"); e.preventDefault();
+  });
+  etikett.addEventListener("pointermove", (e) => {
+    e.stopPropagation(); if (!griff || e.pointerId !== griff.id) return;
+    const x = (e.clientX - griff.r.left) / griff.m - 70, y = (e.clientY - griff.r.top) / griff.m, [w, l] = zug.f, zuviel = Math.hypot(x, y) - griff.l;
+    let wi = Math.atan2(-x, y) * 57.3 - griff.w; wi = ((wi + 540) % 360) - 180;
+    w.x = wi; w.v = 0; l.x = zuviel > 0 ? 150 * (1 - 1 / (1 + zuviel / 190)) : Math.max(-30, zuviel * .25); l.v = 0; zug.mal();
+    pulli.f[0].z = Math.max(-7, Math.min(7, wi / 90 * (2 + Math.max(0, l.x) / 14))); wecke(pulli);
+  });
+  const los = (e) => { if (!griff || e.pointerId !== griff.id) return; griff = null; etikett.classList.remove("fest"); pulli.f[0].z = 0; wecke(pulli); wecke(zug); };
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => etikett.addEventListener(n, los));
+  etikett.addEventListener("click", (e) => e.stopPropagation());
+  if ("IntersectionObserver" in window && !ruhig) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); schubs(); } }, { threshold: .5 }).observe($(".reihe"));
+
+  /* Knoepfe: Farbe laeuft vom Zeiger aus, auf dem Handy einmal kurz beim Tippen */
+  $$(".btn, .pill, .wl button").forEach((b) => {
+    const ort = (e) => { const r = b.getBoundingClientRect(); b.style.setProperty("--x", e.clientX - r.left + "px"); b.style.setProperty("--y", e.clientY - r.top + "px"); };
+    b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { ort(e); b.classList.add("voller"); } });
+    b.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { ort(e); b.classList.remove("voller"); } });
+    b.addEventListener("click", (e) => { if (e.pointerType && e.pointerType !== "mouse") { ort(e); b.classList.add("voller"); setTimeout(() => b.classList.remove("voller"), 380); } });
   });
 
-  class Hang {
-    constructor(el, i) {
-      Object.assign(this, { el, seite: i % 2 ? 1 : -1, x: 0, tx: 0, vx: 0, w: 0, om: 0, b: 0, bv: 0, l: 0, lv: 0, ph: i * 1.7, an: false });
-      this.lies();
-      el.addEventListener("pointermove", (e) => {
-        if (ruhig) return;
-        this.om = clamp(this.om - clamp(e.movementX || 0, 40) * 0.012, 2.6);
-      });
-    }
-    lies() {
-      this.sw = $(".sw", this.el); this.c = $(".cloth", this.el); this.pts = null;
-      if (this.c) { this.pts = parse(this.c.getAttribute("d")); this.H = Math.max(...this.pts.flat().filter((_, i) => i % 2)); }
-    }
-    schritt(dt, t, vx, vy) {
-      const ax = 70 * (this.tx - this.x) - 13 * this.vx;
-      this.vx += ax * dt; this.x += this.vx * dt;
-      const ziel = clamp((this.vx + vx) * 0.00024 + vy * 0.00005 * this.seite, 0.34);
-      this.om += (-26 * (this.w - ziel) - 1.9 * this.om) * dt;
-      this.w += this.om * dt;
-      this.bv += (-85 * (this.b - clamp(this.om, 3)) - 5 * this.bv) * dt;
-      this.b += this.bv * dt;
-      this.lv += (-120 * (this.l - clamp(vy * 0.02, 42)) - 9 * this.lv) * dt;
-      this.l += this.lv * dt;
-    }
-    mal(t) {
-      this.el.style.transform = Math.abs(this.x) > 0.2 ? `translate3d(${this.x.toFixed(1)}px,0,0)` : "";
-      this.sw.setAttribute("transform", `rotate(${(this.w * 57.3).toFixed(2)})`);
-      if (!this.pts) return;
-      const A = 5 + Math.min(Math.abs(this.b) * 16, 34), B = this.b * 92, L = this.l, H = this.H, T = t + this.ph;
-      let d = "";
-      for (const c of this.pts) {
-        for (let i = 0; i < c.length; i += 2) {
-          const x = c[i], y = c[i + 1], s = Math.max(0, (y - 90) / (H - 90)), q = s * s;
-          d += (i ? " " : "M") + (x + B * q + A * s * Math.sin(y * 0.0075 - T * 2.1)).toFixed(1) + "," + (y + L * q + A * 0.9 * s * Math.sin(x * 0.011 + T * 1.6)).toFixed(1);
-        }
-        d += "Z";
-      }
-      this.c.setAttribute("d", d);
-    }
-  }
+  /* Fragen klappen weich auf und zu */
+  $$(".fragen details").forEach((d) => {
+    const s = $("summary", d); let lauf = null;
+    s.addEventListener("click", (e) => {
+      if (ruhig || !d.animate) return; e.preventDefault();
+      const von = d.offsetHeight, auf = lauf ? !d.classList.contains("auf") : !d.open; if (lauf) lauf.cancel();
+      d.open = true; d.classList.toggle("auf", auf); d.classList.toggle("zu", !auf); const rand = d.offsetHeight - d.clientHeight;
+      const bis = auf ? d.offsetHeight : s.offsetHeight + rand; d.style.overflow = "hidden";
+      lauf = d.animate({ height: [von + "px", bis + "px"] }, { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" });
+      lauf.onfinish = () => { lauf = null; d.open = auf; d.classList.remove("zu"); d.style.overflow = ""; };
+    });
+  });
 
-  const alle = [...document.querySelectorAll("[data-hang]")].map((el, i) => new Hang(el, i));
-  const von = new Map(alle.map((h) => [h.el, h]));
-
-  /* Kopfzeile nimmt die Farbe des Abschnitts an, der darunter liegt */
-  const kopf = $(".top"), teile = [...document.querySelectorAll("[data-bg]")];
-  let farbe = "";
-  const kopfFarbe = () => {
-    const s = teile.findLast((e) => { const r = e.getBoundingClientRect(); return r.top <= 73 && r.bottom > 40 && r.left <= innerWidth / 2; }) || teile[0];
-    if (s.dataset.bg === farbe) return;
-    farbe = s.dataset.bg; kopf.style.backgroundColor = farbe; kopf.classList.toggle("dunkel", farbe === "#5E1A2C");
+  /* Ein Teil wird zum anderen: das neue laeuft von oben nach unten ueber das alte */
+  const wechsel = (wirt, svg, dauer, stoss, k) => {
+    const alt = wirt.lastElementChild, neu = document.createElement("div"); neu.className = "lage"; neu.append(svg); haenge(svg, k);
+    wirt.replaceChildren(alt, neu); if (ruhig) { alt.remove(); return; }
+    const o = { duration: dauer, easing: "cubic-bezier(.65,0,.35,1)", fill: "both" };
+    alt.animate({ clipPath: ["inset(-10% -30% -10% -30%)", "inset(110% -30% -10% -30%)"] }, o);
+    const a = neu.animate({ clipPath: ["inset(-10% -30% 110% -30%)", "inset(-10% -30% -10% -30%)"] }, o);
+    a.onfinish = () => { alt.remove(); a.cancel(); };
+    if (stoss) setTimeout(() => svg.haenger.stoss(stoss), dauer * .72);
   };
-  addEventListener("scroll", kopfFarbe, { passive: true }); kopfFarbe();
-
-  if (!ruhig) {
-    /* Beim ersten Auftauchen werden die grossen Ansagen an der Stange hereingeschoben */
-    const rein = [".hmantel", ".mkleid", ".mset", ".jtrag"].map((s) => von.get($(s)));
-    rein.forEach((h) => { h.x = h.tx = innerWidth; });
-    /* beobachtet wird der Behaelter, weil das Teil selbst gerade ausserhalb haengen kann */
-    const huelle = new Map();
-    alle.forEach((h) => { const p = h.el.closest(".bahn") ? h.el : h.el.parentElement; huelle.set(p, [...(huelle.get(p) || []), h]); });
-    const sicht = new IntersectionObserver((es) => es.forEach((e) => {
-      (huelle.get(e.target) || []).forEach((h) => { h.an = e.isIntersecting; });
-    }), { rootMargin: "80px 100% 80px 100%" });
-    huelle.forEach((_, p) => sicht.observe(p));
-    const start = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      rein.forEach((h) => { if (e.target.contains(h.el)) h.tx = 0; });
-      start.unobserve(e.target);
-    }), { threshold: 0.25 });
-    [".hero", ".mix", ".join"].forEach((s) => start.observe($(s)));
-
-    /* Schrank: senkrecht scrollen, waagerecht an der Stange entlang */
-    const sch = $(".schrank"), bahn = $(".bahn");
-    let weg = 0, bx = 0, zeit = 0, rest = 0, sy = scrollY, vy = 0;
-    const mass = () => { weg = bahn.scrollWidth - document.documentElement.clientWidth; };
-    addEventListener("resize", mass); mass(); document.fonts?.ready.then(mass);
-    const ziel = () => { const r = sch.getBoundingClientRect(); return -weg * Math.max(0, Math.min(1, -r.top / (r.height - innerHeight))); };
-    bx = ziel();
-    const bild = (ms) => {
-      const t = ms / 1000, dt = Math.min(t - zeit || 0.016, 0.05); zeit = t;
-      const alt = bx, z = ziel(); bx += (z - bx) * (1 - Math.exp(-11 * dt));
-      if (Math.abs(z - bx) < 0.1) bx = z;
-      if (bx !== alt) { bahn.style.transform = `translate3d(${bx.toFixed(1)}px,0,0)`; kopfFarbe(); }
-      const vbx = (bx - alt) / dt, y = scrollY;
-      vy += ((y - sy) / dt - vy) * 0.25; sy = y;
-      rest += dt; const n = Math.floor(rest * 120); rest -= n / 120;
-      for (const h of alle) {
-        if (!h.an) continue;
-        const inBahn = bahn.contains(h.el);
-        for (let i = 0; i < n; i++) h.schritt(1 / 120, t, inBahn ? vbx : 0, inBahn ? 0 : vy);
-        h.mal(t);
-      }
-      requestAnimationFrame(bild);
-    };
-    requestAnimationFrame(bild);
-  }
 
   /* Check zum Ausprobieren */
-  const probe = $(".probe"), stueck = von.get($(".pruefling")), lager = (k) => $(`[data-a="${k}"]`).innerHTML;
-  const warte = (ms) => new Promise((r) => setTimeout(r, ruhig ? 0 : ms));
+  const probe = $(".probe"), pel = $(".pruefling"), lager = (k) => $(`[data-a="${k}"] svg`).cloneNode(true);
   const DATEN = {
     strick: [[38, 24, 31, 44], "nein", "Lass es. Der Pulli passt zu zwei Teilen in deinem Schrank. Die 70 % Rabatt ändern daran nichts."],
     jacke: [[91, 88, 84, 90], "ja", "Absolut. Die Jeansjacke passt zu 14 deiner Sachen und steht deinen Farben."],
     tee: [[86, 92, 41, 70], "nein", "Lass es. Das Shirt ist okay, aber du hast schon drei davon."],
   };
-  const felder = [...probe.querySelectorAll("dl div")], urteil = $(".urteil");
-  let lauf = 0;
-  const haeng = async (k, id) => {
-    const b = $(".buehne").offsetWidth;
-    if (!ruhig) { stueck.tx = -b; await warte(330); if (id !== lauf) return false; }
-    stueck.el.innerHTML = lager(k); stueck.lies();
-    if (!ruhig) { stueck.x = b; stueck.vx = 0; stueck.tx = 0; }
-    return true;
+  const felder = $$("dl div", probe), urteil = $(".urteil"); let lauf = 0, haengt = "strick";
+  const haeng = (k, ...w) => { if (k !== haengt) { haengt = k; wechsel(pel, lager(k), ...w); } };
+  const marke = $(".marke"), rutsch = () => {
+    const b = $("[aria-pressed=true] span", probe); if (!b) return; const r = b.getBoundingClientRect(), q = marke.parentElement.getBoundingClientRect(), neu = !marke.style.opacity;
+    if (neu) marke.style.transition = "none";
+    Object.assign(marke.style, { width: r.width + "px", height: r.height + "px", transform: `translate(${r.left - q.left}px,${r.top - q.top}px)`, opacity: 1 });
+    if (neu) { void marke.offsetWidth; marke.style.transition = ""; }
   };
-  const zaehl = (dd, n, id) => {
-    if (ruhig) { dd.textContent = n; return; }
-    const t0 = performance.now();
-    const f = (t) => { if (id !== lauf) return; const p = Math.min(1, Math.max(0, (t - t0) / 900)); dd.textContent = Math.round(n * (1 - (1 - p) ** 4)); if (p < 1) requestAnimationFrame(f); };
-    requestAnimationFrame(f);
+  addEventListener("resize", rutsch);
+  const zaehl = (el, bis, id) => {
+    if (ruhig) { el.textContent = bis; return; } const t0 = performance.now();
+    const z = (t) => { if (id !== lauf) return; const p = Math.min(1, Math.max(0, (t - t0) / 650)); el.textContent = Math.round(bis * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(z); }; requestAnimationFrame(z);
   };
   const pruef = async (k) => {
     const id = ++lauf, [werte, a, text] = DATEN[k];
-    probe.querySelectorAll("[data-teil]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.teil === k));
-    probe.classList.remove("laeuft");
-    felder.forEach((f) => { f.querySelector("dd").textContent = "–"; f.style.setProperty("--v", 0); });
-    urteil.textContent = "Placarset schaut kurz drauf …";
-    if (!await haeng(k, id)) return;
+    $$("[data-teil]", probe).forEach((b) => b.setAttribute("aria-pressed", b.dataset.teil === k)); rutsch();
+    felder.forEach((f) => { $("dd", f).textContent = "–"; f.style.setProperty("--v", 0); });
+    urteil.textContent = "Placarset schaut kurz drauf …"; haeng(k, 380);
+    await warte(450); if (id !== lauf) return;
+    for (let i = 0; i < 4; i++) { felder[i].style.setProperty("--v", werte[i] / 100); zaehl($("dd", felder[i]), werte[i], id); await warte(130); if (id !== lauf) return; }
     await warte(650); if (id !== lauf) return;
-    probe.classList.add("laeuft");
-    for (let i = 0; i < 4; i++) {
-      await warte(330); if (id !== lauf) return;
-      felder[i].style.setProperty("--v", werte[i] / 100); zaehl(felder[i].querySelector("dd"), werte[i], id);
-    }
-    await warte(700); if (id !== lauf) return;
-    probe.classList.remove("laeuft");
-    if (!await haeng(a, id)) return;
-    await warte(250); if (id !== lauf) return;
-    urteil.textContent = text;
+    haeng(a, 720, a === "ja" ? 46 : 34, a === "ja" ? 50 : 210); urteil.textContent = text;
   };
-  probe.querySelectorAll("[data-teil]").forEach((b) => { b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => pruef(b.dataset.teil)); });
-  const erst = new IntersectionObserver(([e]) => { if (e.isIntersecting) { erst.disconnect(); if (!lauf) pruef("strick"); } }, { threshold: 0.6 });
-  erst.observe($(".buehne"));
+  $$("[data-teil]", probe).forEach((b) => { b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => pruef(b.dataset.teil)); });
 
-  /* Outfit-Mixer: 3 Oberteile mal 3 Unterteile */
-  const O = ["tee", "strick", "hemd"], U = ["jeans", "rock", "weit"], UY = { jeans: 373, rock: 366, weit: 373 };
-  const mset = von.get($(".mset")); let nr = 0;
-  const misch = () => {
-    nr = (nr + 1) % 9;
-    const o = O[nr % 3], u = U[(nr + Math.floor(nr / 3)) % 3], eo = $(".o", mset.el), eu = $(".u", mset.el);
-    eo.setAttribute("href", "#t-" + o); eu.setAttribute("href", "#t-" + u); eu.setAttribute("y", UY[u]);
-    mset.om = (nr % 2 ? 1 : -1) * 2.4;
-    $(".zahl").textContent = `Outfit ${nr + 1} von 9`;
+  /* ---- Outfit-Mixer: 3 Oberteile mal 3 Unterteile ---- */
+  const O = ["tee", "strick", "hemd"], U = ["jeans", "rock", "weit"], UY = { jeans: 373, rock: 366, weit: 373 }, msvg = $(".mset svg"); let nr = 0;
+  /* Oberteil faehrt nach links weg, Unterteil einen Hauch spaeter nach rechts, die neuen kommen von der anderen Seite */
+  const schieb = (el, href, y, x, spaet) => {
+    el.getAnimations().forEach((a) => a.cancel()); el.parentNode.querySelectorAll(".geht").forEach((g) => g.dataset.zu === el.dataset.zu && g.remove());
+    const alt = el.cloneNode(true); alt.classList.add("geht"); el.before(alt); el.setAttribute("href", href); if (y) el.setAttribute("y", y);
+    if (ruhig) { alt.remove(); return; }
+    alt.animate({ transform: ["none", `translateX(${x}px)`], opacity: [1, 0] }, { duration: 240, delay: spaet, easing: "cubic-bezier(.5,0,.8,.4)", fill: "both" }).onfinish = () => alt.remove();
+    el.animate({ transform: [`translateX(${-x}px)`, "none"], opacity: [0, 1] }, { duration: 520, delay: 130 + spaet, easing: "cubic-bezier(.25,1.35,.45,1)", fill: "backwards" });
   };
-  $("#misch").addEventListener("click", misch); mset.el.addEventListener("click", misch);
+  $(".o", msvg).dataset.zu = "o"; $(".u", msvg).dataset.zu = "u";
+  $("#misch").addEventListener("click", () => {
+    nr = (nr + 1) % 9; $(".zahl").textContent = `Outfit ${nr + 1} von 9`; const u = U[(nr + Math.floor(nr / 3)) % 3];
+    schieb($(".u:not(.geht)", msvg), "#t-" + u, UY[u], 150, 70); schieb($(".o:not(.geht)", msvg), "#t-" + O[nr % 3], 0, -150, 0);
+  });
+
+  /* Wer sich eintraegt, bekommt den Kopf frei */
+  const wl = $("#wl2");
+  new MutationObserver((_, o) => { if (wl.classList.contains("done")) { o.disconnect(); wechsel($(".jtrag"), lager("frei"), 800, 30, 34); } }).observe(wl, { attributeFilter: ["class"] });
 })();
